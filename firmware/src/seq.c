@@ -36,6 +36,11 @@ static const uint16_t SCALE_MASK[] = {
 static uint32_t kb_prev;
 static volatile uint8_t kb_boot_hold;    /* #137: set from power-on to the end of the splash (main.c): the keys sound nothing,
                                           * and one held across its end stays silent until it is let go and pressed again */
+/* the piano trainer (trainer.c): while trn_on, the keys are its own (keyboard_block) and it gets every block of the
+ * audio (events_block). Pointers, so the host tests that build seq.c without it link as before */
+static volatile uint8_t trn_on;
+static void (*trn_keys_hook)(uint32_t cur, uint32_t ch);
+static void (*trn_block_hook)(uint32_t n);
 static uint8_t kb_note[27], kb_trk[27];  /* per key: the note it started and on which track */
 static uint8_t in_key;                   /* the key (+ 1) whose notes go into input_on now (key_on), 0: none (MIDI IN) */
 static uint8_t kb_vel = 100;             /* 1.5.6 (#84): the keys' velocity (MENU > SELECT VEL, ui_input.c sel_play) */
@@ -761,6 +766,12 @@ static void keyboard_block(void)
     uint32_t cur = fm1_in.notes, ch, k;
     uint32_t lay, fx, mute;
     ch = cur ^ kb_prev;                          /* keys also sound while entering steps */
+    if (trn_on && trn_keys_hook) {                /* the piano trainer plays them (trainer.c trn_keys) */
+        if (ch && !kb_boot_hold)
+            trn_keys_hook(cur, ch);
+        kb_prev = cur;
+        return;
+    }
     if (perf_remap)
         perf_key_remap();
     if (!ch)
@@ -1368,6 +1379,8 @@ static void events_block(uint32_t n)
         t->armp = t->p[P_AMODE];
         t->aholdp = t->p[P_AHOLD];
     }
+    if (trn_on && trn_block_hook)                     /* the piano trainer's clock (trainer.c trn_block) */
+        trn_block_hook(n);
     keyboard_block();
     while (mi_r != mi_w) {                            /* USB-MIDI (and TRS) in */
         uint32_t at = mi_r % MQ, pkt = midi_in_q[at], status = (pkt >> 8) & 0xFFu;

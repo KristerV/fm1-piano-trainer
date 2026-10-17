@@ -115,5 +115,6 @@
 #if FELUCCA_CDC
 #include "console.c"
 #endif
+#include "trainer.c"             /* the piano trainer: the app on top (main.c app_frame) */
 #include "master.c"              /* the MASTER pot (#137: read before the audio starts) */
 #include "main.c"

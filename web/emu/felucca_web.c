@@ -252,6 +252,7 @@ static void cdc_task(void) {}
 #define usb_start() ((void)0)
 #define usb_retry(ms) ((void)(ms))
 #define usb_detach() ((void)0)
+#include "../../firmware/src/trainer.c"
 #include "../../firmware/src/master.c"
 #include "../../firmware/src/main.c"
 #undef usb_poll
@@ -281,6 +282,7 @@ static void web_power_on(void)
     audio_init();
     boot_leds();                          /* main.c: the power-on LED sweep, from the scan's start */
     autosave_boot(boot_clean);            /* main.c: the last session's music (1.2, project.c) */
+    trn_init();                           /* main.c: the piano trainer */
     web_boot_ms = fm1_ms + 430u;         /* main.c: 30 + 400 ms before the first frame */
     web_booted = 1;
 }
@@ -293,11 +295,7 @@ static void web_frame(void)
         song.batt_raw = song.batt_raw ? song.batt_raw + (b - song.batt_raw) / 32 : b;
     master_poll();
     felucca_dbg.ui_frames++;
-    ui_input();
-    settings_poll();
-    autosave_poll();
-    ui_leds();
-    ui_draw();
+    app_frame();                          /* trainer.c: the trainer's frame, or Felucca's */
 }
 
 /* output ring, stereo float, filled by web_ms, drained by web_render */
@@ -335,7 +333,7 @@ static void web_ms(void)
         web_last_frame = fm1_ms;
         web_frame();
     } else {
-        ui_input();                                       /* main.c's wait loop */
+        app_input();                                      /* main.c's wait loop */
     }
 }
 
