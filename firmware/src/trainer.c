@@ -44,6 +44,11 @@ static const trn_inst_t TRN_INST[] = {
 /* ------------------------------------------------------------- songs --- */
 /* A song: (MIDI note, length in sixteenths) pairs, note 0 a rest. One hand, one note at a time, every note
  * on the keys (F3 53 .. G5 79). All public domain melodies. */
+static const uint8_t S_ROW[] = {                /* 6/8: an eighth is 2 */
+    60,6, 60,6, 60,4, 62,2, 64,6,  64,4, 62,2, 64,4, 65,2, 67,12,
+    72,2, 72,2, 72,2, 67,2, 67,2, 67,2, 64,2, 64,2, 64,2, 60,2, 60,2, 60,2,
+    67,4, 65,2, 64,4, 62,2, 60,12,
+};
 static const uint8_t S_TWINKLE[] = {
     60,4, 60,4, 67,4, 67,4, 69,4, 69,4, 67,8,  65,4, 65,4, 64,4, 64,4, 62,4, 62,4, 60,8,
     67,4, 67,4, 65,4, 65,4, 64,4, 64,4, 62,8,  67,4, 67,4, 65,4, 65,4, 64,4, 64,4, 62,8,
@@ -85,6 +90,7 @@ static const uint8_t S_KOROB[] = {              /* Korobeiniki, Russian folk son
 typedef struct { const char *name; uint8_t root, minor, bpm; const uint8_t *n; uint16_t len; } trn_song_t;
 #define TRN_SONG(name, root, minor, bpm, a) {name, root, minor, bpm, a, sizeof a / 2u}
 static const trn_song_t TRN_SONGS[] = {
+    TRN_SONG("ROW YOUR BOAT", 0, 0, 100, S_ROW),
     TRN_SONG("TWINKLE TWINKLE", 0, 0, 100, S_TWINKLE),
     TRN_SONG("MARY'S LAMB", 0, 0, 100, S_MARY),
     TRN_SONG("FRERE JACQUES", 0, 0, 100, S_FRERE),

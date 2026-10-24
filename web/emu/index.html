@@ -251,8 +251,9 @@ function syncButtons(redraw) {
     b.hit.setAttribute("aria-pressed", on);
   }
 }
+let midiKeys = 0;                                               // the trainer demo: keys played on a MIDI keyboard (a real FM-1)
 function syncKeys(redraw) {
-  let m = 0;
+  let m = midiKeys;
   for (const k of keyBy.values()) m |= 1 << k;
   if (m !== keyMask) { keyMask = m; send({ type: "keys", mask: m }); }
   else if (!redraw) return;
@@ -471,6 +472,16 @@ async function midiOn() {
         input.onmidimessage = (e) => {
           const d = e.data;
           if (d.length < 2 || d[0] < 0x80 || d[0] >= 0xF0) return;
+          const st = d[0] & 0xF0;
+          if (st === 0x90 || st === 0x80) {                         // a note: the key it falls on (F3..G5, octaves folded in)
+            let n = d[1];
+            while (n < 53) n += 12;
+            while (n > 79) n -= 12;
+            const bit = 1 << (n - 53), on = st === 0x90 && (d[2] || 0) > 0;
+            midiKeys = on ? midiKeys | bit : midiKeys & ~bit;
+            syncKeys(true);
+            return;
+          }
           const k = knobsOn && (d[0] & 0xF0) === 0xB0 ? midiKnob(knobCC, d[1], d[2] || 0, knobMode) : null;
           if (!k) send({ type: "midi", data: [d[0], d[1], d[2] || 0] });
           else if (k.master !== undefined) { setMaster(k.master); drawKnob(knobs.find((x) => x.role === "master")); }
