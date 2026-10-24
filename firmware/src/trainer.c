@@ -23,6 +23,7 @@
 #define TRN_KEY0 53u                 /* key 0 is F3 (MIDI 53), key 26 G5 */
 #define TRN_NKEY 27u
 #define TRN_VEL 100u
+#define TRN_SHOW_NEXT 0              /* SONGS: the key after the one to play half lit (0: only the one to play) */
 #define TRN_ME (&trk[0])             /* what the keys play */
 #define TRN_GUIDE (&trk[1])          /* WATCH: the song playing itself (the same sound) */
 
@@ -678,7 +679,7 @@ static void trn_leds(void)
         int hint = trn.mode == TM_WAIT && trn.fb == FB_TRY && fm1_ms - trn.fb_ms < 1500u;
         if (t >= 0)
             trn_put(hint ? nb : nl, 14u + (uint32_t)t);   /* after a wrong key: the right one breathes */
-        if (next >= 0 && next != t)
+        if (TRN_SHOW_NEXT && next >= 0 && next != t)
             trn_put(nm, 14u + (uint32_t)next);
         trn_put(trn.state == SS_PLAY || trn.state == SS_COUNT ? nl : nb, panel.btn[B_PLAY]);
     }
@@ -864,7 +865,7 @@ static void trn_draw_keys(void)
         tg = trn_target(&next);
         for (k = 0; k < TRN_NKEY; k++) {
             uint32_t blk = trn_black(k);
-            col[k] = (int32_t)k == tg ? TRN_GO : (int32_t)k == next ? (blk ? TRN_NEXT_B : TRN_NEXT_W)
+            col[k] = (int32_t)k == tg ? TRN_GO : TRN_SHOW_NEXT && (int32_t)k == next ? (blk ? TRN_NEXT_B : TRN_NEXT_W)
                      : (notes >> k) & 1u ? TRN_HELD : blk ? TRN_B_KEY : TRN_W_KEY;
         }
         if (trn.mode == TM_BEAT && trn.state == SS_PLAY && tg >= 0) {   /* how soon: full on the note's beat */
