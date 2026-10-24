@@ -122,7 +122,8 @@ def main():
             parts.append(f'TRN_PART("{role}", {1 if isinstance(data, dict) else 0}, {eng}, {pre}, {oct_}, {steps}, '
                          f'{ident}_{role})')
         pad = " " * (len(song["name"]) + 13)
-        entries.append(f'    {{"{song["name"]}", {song["bpm"]}, {len(parts)}, {{' + (",\n" + pad + "  ").join(parts) + "}},")
+        beats = "" if song["bar"] == 16 else f", {song['bar'] // 4}"
+        entries.append(f'    {{"{song["name"]}", {song["bpm"]}, {len(parts)}, {{' + (",\n" + pad + "  ").join(parts) + "}" + beats + "},")
     h = BANDS.read_text()
     a0, a1 = h.index(BEGIN), h.index(END)
     e0, e1 = h.index(BEGIN, a1), h.index(END, a1 + 1)
