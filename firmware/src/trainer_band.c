@@ -29,7 +29,7 @@ static const char *const TB_DRUM[16] = {"KICK", "KICK", "SNARE", "CLAP", "HAT", 
                                         "SNARE", "LOW TOM", "HI TOM", "CRASH", "RIDE", "SHAKER", "CONGA", "BELL"};
 
 enum { BS_STOP, BS_LEARN, BS_LISTEN, BS_FINALE };
-#define TB_LISTEN_ROUNDS 2u
+#define TB_LISTEN_MIN 32u                         /* LISTEN plays at least this long (two bars of 4/4) */
 
 static struct {
     uint8_t band, part, rep;                      /* the main loop's: the song, the part to start from, passes a part */
@@ -54,7 +54,8 @@ static uint32_t tb_len(void)                       /* the band's loop: its longe
             n = b->part[i].steps;
     return n;
 }
-static uint32_t tb_rounds(const trn_part_t *p) { uint32_t s = p->steps ? p->steps : 16u; return (tb_len() + s - 1u) / s; }
+/* LEARN: one pass is the part's own loop (REPEAT passes); the band's loop only sets how long LISTEN plays */
+static uint32_t tb_rounds(const trn_part_t *p) { (void)p; return 1u; }
 
 /* the drum lane of key k (0..26): its white key, a black key the white one left of it */
 static uint32_t tb_lane(uint32_t k)
@@ -168,6 +169,17 @@ static void tb_play_step(uint32_t s)
     }
 }
 
+/* LISTEN: the longest part learned so far, once round (at least TB_LISTEN_MIN) */
+static uint32_t tb_listen_len(void)
+{
+    const trn_band_t *b = tb_cur();
+    uint32_t q, n = TB_LISTEN_MIN;
+    for (q = 0; q < b->nparts; q++)
+        if (((tb.learned >> q) & 1u) && b->part[q].steps > n)
+            n = b->part[q].steps;
+    return n;
+}
+
 /* the audio ISR, every block */
 static void tb_block(uint32_t n)
 {
@@ -179,7 +191,7 @@ static void tb_block(uint32_t n)
     tb.acc -= (uint32_t)q * (FS * 15u);
     tb.pos += q;
     while (tb.step <= (uint32_t)(tb.pos >> 16)) {
-        if (tb.state == BS_LISTEN && tb.step >= TB_LISTEN_ROUNDS * tb_len()) {   /* heard: the next part */
+        if (tb.state == BS_LISTEN && tb.step >= tb_listen_len()) {   /* heard: the next part */
             const trn_band_t *b = tb_cur();
             uint32_t p;
             tb_flush();

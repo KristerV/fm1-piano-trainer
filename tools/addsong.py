@@ -89,9 +89,9 @@ def read_midi(path):
     return div, tracks, tempo
 
 
-def midi_melody(notes, div, grid, bars):
-    """[(start, end, pitch)] in sixteenths on the grid: the top note per grid step, the first `bars` bars"""
-    q = div / 4.0
+def midi_melody(notes, div, grid, bars, tpq=4):
+    """[(start, end, pitch)] in units (tpq a quarter) on the grid: the top note per grid step, the first `bars` bars"""
+    q = div / float(tpq)
     by = {}
     for s, e, p, ch in notes:
         if ch == 9:                                  # GM drums: never a melody
@@ -103,7 +103,7 @@ def midi_melody(notes, div, grid, bars):
     mel = [(s, by[s][0], by[s][1]) for s in sorted(by)]
     if mel and bars:
         t0 = mel[0][0]
-        mel = [m for m in mel if m[0] - t0 < bars * 16]
+        mel = [m for m in mel if m[0] - t0 < bars * 4 * tpq]
     return mel
 
 
@@ -143,9 +143,10 @@ def fit(pitches):
     return out
 
 
-def song_pairs(mel):
+def song_pairs(mel, octaves=False):
     pairs, t = [], mel[0][0]
-    for k, ((s, e, _), p) in enumerate(zip(mel, fit([m[2] for m in mel]))):
+    pitches = [m[2] for m in mel] if octaves else fit([m[2] for m in mel])
+    for k, ((s, e, _), p) in enumerate(zip(mel, pitches)):
         if s > t:
             pairs.append((0, s - t))                 # a rest before it
         nxt = mel[k + 1][0] if k + 1 < len(mel) else e
@@ -168,7 +169,10 @@ def main():
     src.add_argument("--letters", help='the notes, e.g. "E E E - C E G"')
     src.add_argument("--midi", help="a MIDI file")
     ap.add_argument("name", nargs="?", default="MY SONG")
-    ap.add_argument("--track", type=int, help="MIDI: the track to take (see --list)")
+    ap.add_argument("--track", help="MIDI: the track to take, or several to merge: 1,4 (see --list)")
+    ap.add_argument("--triplets", action="store_true", help="MIDI: a swung song: lengths in twelfths of a quarter")
+    ap.add_argument("--octaves", action="store_true",
+                    help="keep every note where it is: past the keys, it lights an octave in and OCT shows it")
     ap.add_argument("--list", action="store_true", help="MIDI: list the tracks and stop")
     ap.add_argument("--grid", type=int, choices=(1, 2, 4), default=2, help="MIDI: 1 sixteenths, 2 eighths, 4 quarters")
     ap.add_argument("--bars", type=int, default=8, help="MIDI: only the first N bars (0: all)")
@@ -177,28 +181,33 @@ def main():
     ap.add_argument("--bpm", type=int, help="the tempo (default: the file's, or 100)")
     ap.add_argument("--insert", action="store_true", help="add it to trainer.c")
     a = ap.parse_intermixed_args()
-    tempo, where = None, "letters"
+    tempo, where, tpq = None, "letters", 4
     if a.midi:
         div, tracks, tempo = read_midi(a.midi)
         if a.list:
             for i, (nm, ns) in enumerate(tracks):
                 print(f"track {i}: {len(ns):4} notes  {nm}")
             return
-        ti = a.track if a.track is not None else max(range(len(tracks)), key=lambda i: len(tracks[i][1]))
-        mel = midi_melody(tracks[ti][1], div, a.grid, a.bars)
-        where = f"{Path(a.midi).name}, track {ti}"
+        tis = [int(x) for x in a.track.split(",")] if a.track else \
+            [max(range(len(tracks)), key=lambda i: len(tracks[i][1]))]
+        tpq = 12 if a.triplets else 4
+        mel = midi_melody([n for ti in tis for n in tracks[ti][1]], div, 1 if a.triplets else a.grid, a.bars, tpq)
+        where = f"{Path(a.midi).name}, track {','.join(map(str, tis))}"
     else:
         mel = letters_melody(a.letters)
     if not mel:
         sys.exit("addsong: no notes")
-    pairs = song_pairs(mel)
+    pairs = song_pairs(mel, a.octaves)
+    if a.octaves and any(n and not 24 <= n <= 108 for n, _ in pairs):
+        sys.exit("addsong: a note is more than two octaves past the keys")
     bpm = max(30, min(200, a.bpm or (round(60000000 / tempo) if tempo else 100)))
     root = NAMES.index(a.key.upper()) if a.key.upper() in NAMES else 0
     name = re.sub(r"[^A-Z0-9 '!.-]", "", a.name.upper())[:16] or "MY SONG"
     ident = "S_" + (re.sub(r"[^A-Z0-9]", "_", name).strip("_") or "MINE")
     body = "\n".join("    " + " ".join(f"{n},{d}," for n, d in pairs[i:i + 12]) for i in range(0, len(pairs), 12))
     arr = f"static const uint8_t {ident}[] = {{             /* {where} */\n{body}\n}};\n"
-    entry = f'    TRN_SONG("{name}", {root}, {1 if a.minor else 0}, {bpm}, {ident}),\n'
+    entry = (f'    TRN_SONGT("{name}", {root}, {1 if a.minor else 0}, {bpm}, {tpq}, {ident}),\n' if tpq != 4 else
+             f'    TRN_SONG("{name}", {root}, {1 if a.minor else 0}, {bpm}, {ident}),\n')
     print(f"{name}: {sum(1 for n, _ in pairs if n)} notes, {bpm} BPM", file=sys.stderr)
     if not a.insert:
         sys.stdout.write(arr + "/* and in TRN_SONGS: */\n" + entry)

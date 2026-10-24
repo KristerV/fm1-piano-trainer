@@ -96,47 +96,32 @@ static const uint8_t S_KOROB[] = {              /* Korobeiniki, Russian folk son
     69,6, 72,2, 76,4, 74,2, 72,2,  71,6, 67,2, 71,4, 69,2, 67,2,  66,4, 66,2, 67,2, 69,4, 71,4,
     67,4, 64,4, 64,8,
 };
+/* tpq: a length's units in a quarter, 4 (sixteenths) or 12 (sixteenths and triplets: TRN_SONGT). A note may lie past the
+ * keys: it lights an octave in, OCT+ / OCT- lights, and its key plays the true note (trn_shift) */
 static const uint8_t S_MARIO[] = {             /* smb_over.mid, track 1 */
-    64,1, 64,1, 0,1, 64,1, 0,1, 60,1, 64,1, 0,1, 67,1, 0,7, 60,1, 0,2,
-    55,1, 0,2, 64,1, 0,2, 57,1, 0,1, 59,1, 0,1, 58,1, 57,1, 0,1, 55,1,
-    64,1, 0,1, 67,1, 69,1, 0,1, 65,1, 67,1, 0,1, 64,1, 0,1, 60,1, 62,1,
-    59,1, 0,2, 60,1, 0,2, 55,1, 0,2, 64,1, 0,2, 57,1, 0,1, 59,1, 0,1,
-    58,1, 57,1, 0,1, 55,1, 64,1, 0,1, 67,1, 69,1, 0,1, 65,1, 67,1, 0,1,
-    64,1, 0,1, 60,1, 62,1, 59,1, 0,4, 67,1, 66,1, 65,1, 63,1, 0,1, 64,1,
-    0,1, 56,1, 57,1, 60,1, 0,1, 57,1, 60,1, 62,1, 0,2, 67,1, 66,1, 65,1,
-    63,1, 0,1, 64,1, 0,1, 72,1, 0,1, 72,1, 72,1, 0,5, 67,1, 66,1, 65,1,
-    63,1, 0,1, 64,1, 0,1, 56,1, 57,1, 60,1, 0,1, 57,1, 60,1, 62,1,
+    76,2, 0,1, 76,2, 0,4, 76,2, 0,4, 72,2, 0,1, 76,2, 0,4, 79,2, 0,22,
+    72,2, 0,7, 67,2, 0,7, 64,2, 0,7, 69,2, 0,4, 71,2, 0,4, 70,2, 0,1,
+    69,2, 0,4, 67,2, 0,2, 76,2, 0,2, 79,2, 0,2, 81,2, 0,4, 77,2, 0,1,
+    79,2, 0,4, 76,2, 0,4, 72,2, 0,1, 74,2, 0,1, 71,2, 0,7, 72,2, 0,7,
+    67,2, 0,7, 64,2, 0,7, 69,2, 0,4, 71,2, 0,4, 70,2, 0,1, 69,2, 0,4,
+    67,2, 0,2, 76,2, 0,2, 79,2, 0,2, 81,2, 0,4, 77,2, 0,1, 79,2, 0,4,
+    76,2, 0,4, 72,2, 0,1, 74,2, 0,1, 71,2, 0,13, 79,2, 0,1, 78,2, 0,1,
+    77,2, 0,1, 75,2, 0,4, 76,2, 0,4, 68,2, 0,1, 69,2, 0,1, 72,2, 0,4,
+    69,2, 0,1, 72,2, 0,1, 74,2, 0,7, 79,2, 0,1, 78,2, 0,1, 77,2, 0,1,
+    75,2, 0,4, 76,2, 0,4, 84,2, 0,4, 84,2, 0,1, 84,2, 0,16, 79,2, 0,1,
+    78,2, 0,1, 77,2, 0,1, 75,2, 0,4, 76,2, 0,4, 68,2, 0,1, 69,2, 0,1,
+    72,2, 0,4, 69,2, 0,1, 72,2, 0,1, 74,2,
 };
-static const uint8_t S_MARIO_2[] = {             /* smb2_over.mid, track 2 */
-    67,2, 60,2, 64,2, 67,4, 60,2, 64,2, 67,2, 60,2, 67,2, 71,2, 69,7, 0,2,
-    60,1, 67,2, 60,2, 64,2, 67,4, 60,2, 64,2, 67,2, 61,2, 67,2, 71,2, 69,7,
-    0,2, 71,1, 72,3, 71,1, 72,2, 0,1, 69,3, 72,2, 71,2, 69,2, 67,2, 66,2,
-    67,2, 64,4, 60,2, 62,2, 64,2, 65,2, 64,2, 65,2, 59,3, 0,1, 64,2, 62,2,
-    0,2, 60,13,
+static const uint8_t S_MARIO_3[] = {             /* smb3_ovr1.mid, track 1,4 */
+    55,2, 0,6, 60,2, 0,2, 67,2, 0,6, 65,4, 0,8, 57,2, 0,2, 58,2, 0,6,
+    59,10, 0,15, 79,3, 91,6, 0,26, 76,4, 0,8, 75,3, 0,1, 76,4, 0,16, 75,3,
+    0,1, 76,4, 0,8, 69,4, 0,4, 72,4, 0,32, 76,4, 0,8, 75,3, 0,1, 76,4,
+    0,4, 76,4, 0,4, 72,2, 0,6, 74,4, 0,52, 76,4, 0,8, 75,3, 0,1, 76,4,
+    0,16, 75,3, 0,1, 76,4, 0,8, 69,4, 0,4, 72,4,
 };
-static const uint8_t S_MARIO_3[] = {             /* smb3_ovr1.mid, track 1 */
-    55,1, 0,2, 60,1, 67,1, 0,2, 65,1, 0,3, 57,1, 58,1, 0,2, 59,3, 0,17,
-    76,1, 0,3, 75,1, 76,1, 0,6, 75,1, 76,1, 0,3, 69,1, 0,2, 72,1, 0,11,
-    76,1, 0,3, 75,1, 76,1, 0,2, 76,1, 0,2, 72,1, 0,1, 74,1, 0,18, 76,1,
-    0,3, 75,1, 76,1, 0,6, 75,1, 76,1, 0,3, 69,1, 0,2, 72,1,
-};
-static const uint8_t S_MARIO_3_MAP[] = {             /* smb3_map1.mid, track 1 */
-    72,1, 0,2, 60,1, 72,1, 0,3, 74,1, 0,2, 60,1, 74,1, 0,3, 76,1, 0,2,
-    60,1, 76,1, 0,2, 74,1, 0,3, 63,1, 74,1, 0,3, 72,1, 0,2, 60,1, 72,1,
-    0,3, 74,1, 0,2, 60,1, 74,1, 0,2, 76,1, 0,16, 77,1, 0,2, 65,1, 77,1,
-    0,3, 79,1, 0,2, 65,1, 79,1, 0,3, 69,1, 0,2, 65,1, 69,1, 0,2, 79,1,
-    0,3, 68,1, 79,1, 0,3, 77,1, 0,2, 65,1, 77,1, 0,3, 79,1, 0,2, 65,1,
-    79,1, 0,2, 69,1,
-};
-static const uint8_t S_MARIO_3_CASTLE[] = {             /* smb3_fortress.mid, track 3 */
-    65,1, 0,1, 76,1, 0,1, 75,11, 0,2, 74,1, 72,1, 71,1, 0,1, 63,1, 0,10,
-    65,1, 0,1, 76,1, 0,1, 75,12, 0,1, 74,1, 72,1, 71,1, 0,1, 63,1, 0,10,
-    62,12, 71,12, 58,12, 65,12, 0,16, 65,1, 0,1, 76,1, 0,1, 75,12, 0,1, 74,1,
-    72,1, 71,1, 0,1, 63,1, 0,10, 65,1, 0,1, 76,1, 0,1, 75,12, 0,1, 74,1,
-    72,1, 71,1, 0,1, 63,1, 0,10, 62,12, 71,12, 58,12, 65,12,
-};
-typedef struct { const char *name; uint8_t root, minor, bpm; const uint8_t *n; uint16_t len; } trn_song_t;
-#define TRN_SONG(name, root, minor, bpm, a) {name, root, minor, bpm, a, sizeof a / 2u}
+typedef struct { const char *name; uint8_t root, minor, bpm, tpq; const uint8_t *n; uint16_t len; } trn_song_t;
+#define TRN_SONG(name, root, minor, bpm, a) {name, root, minor, bpm, 4, a, sizeof a / 2u}
+#define TRN_SONGT(name, root, minor, bpm, tpq, a) {name, root, minor, bpm, tpq, a, sizeof a / 2u}
 static const trn_song_t TRN_SONGS[] = {
     TRN_SONG("ROW YOUR BOAT", 0, 0, 100, S_ROW),
     TRN_SONG("TWINKLE TWINKLE", 0, 0, 100, S_TWINKLE),
@@ -146,11 +131,8 @@ static const trn_song_t TRN_SONGS[] = {
     TRN_SONG("ODE TO JOY", 0, 0, 100, S_ODE),
     TRN_SONG("FUR ELISE", 9, 1, 60, S_ELISE),
     TRN_SONG("KOROBEINIKI", 4, 1, 120, S_KOROB),
-    TRN_SONG("MARIO", 0, 0, 80, S_MARIO),
-    TRN_SONG("MARIO 2", 0, 0, 100, S_MARIO_2),
-    TRN_SONG("MARIO 3", 0, 0, 100, S_MARIO_3),
-    TRN_SONG("MARIO 3 MAP", 0, 0, 120, S_MARIO_3_MAP),
-    TRN_SONG("MARIO 3 CASTLE", 0, 0, 90, S_MARIO_3_CASTLE),
+    TRN_SONGT("MARIO", 0, 0, 80, 12, S_MARIO),
+    TRN_SONGT("MARIO 3", 0, 0, 100, 12, S_MARIO_3),
 };
 #define TRN_NSONG (sizeof TRN_SONGS / sizeof TRN_SONGS[0])
 
@@ -178,7 +160,7 @@ static struct {
     volatile uint32_t sounding, fb_ms;
     volatile int32_t pos;                             /* the song's place: sixteenths Q16 (< 0: the count-in) */
     uint32_t acc;                                     /* the clock's remainder */
-    uint16_t start16;                                 /* where note idx starts, in sixteenths */
+    uint16_t start16;                                 /* where note idx starts, in the song's units (tpq) */
     uint8_t g_on, g_note;                             /* WATCH: note idx started, the guide's sounding note */
     uint8_t kc[TRN_NKEY], kn[TRN_NKEY][3];            /* per key: the notes it started */
     uint8_t ktrk[TRN_NKEY];                           /* .. and on which track (BAND: the part's; else track 1) */
@@ -187,6 +169,7 @@ static struct {
     uint32_t arp_acc;
 } trn;
 static uint8_t tb_loaded;                             /* the BAND song whose sounds the tracks have (+ 1, 0 none) */
+static uint32_t trn_keynote(uint32_t note);
 
 /* game 3 BAND, trainer_band.c (included at the end) */
 static void tb_down(uint32_t k);
@@ -253,7 +236,7 @@ static void trn_sounding(void)
                 m |= 1u << b;
     if (trn.arp_note && (b = trn_key_of(trn.arp_note, oct)) >= 0)
         m |= 1u << b;
-    if (trn.g_note && (b = trn_key_of(trn.g_note, 0)) >= 0)
+    if (trn.g_note && (b = trn_key_of(trn_keynote(trn.g_note), 0)) >= 0)
         m |= 1u << b;
     trn.sounding = m;
 }
@@ -316,6 +299,30 @@ static void trn_all_off(void)
 /* note idx's length; skip the rests from idx on (WAIT, BEAT: the next note to play) */
 static uint32_t trn_dur(uint32_t i) { return trn_cur_song()->n[2u * i + 1u]; }
 static uint32_t trn_note(uint32_t i) { return trn_cur_song()->n[2u * i]; }
+/* the song's units -> the clock's sixteenths, Q16 */
+static int32_t trn_q16(uint32_t u) { return (int32_t)(u * 262144u / (trn_cur_song()->tpq ? trn_cur_song()->tpq : 4u)); }
+/* the octaves a note past the keys is moved in by (+ above G5, - below F3); the key it lights */
+static int32_t trn_shift(uint32_t note)
+{
+    int32_t sh = 0;
+    while (note && (int32_t)note - 12 * sh > 79)
+        sh++;
+    while (note && (int32_t)note - 12 * sh < 53)
+        sh--;
+    return sh;
+}
+static uint32_t trn_keynote(uint32_t note) { return note ? (uint32_t)((int32_t)note - 12 * trn_shift(note)) : 0u; }
+/* the shift of the note to play now (the first one when stopped): the keys play that octave, OCT shows it */
+static int32_t trn_cur_shift(void)
+{
+    const trn_song_t *s = trn_cur_song();
+    uint32_t i = trn.state == SS_STOP ? 0u : trn.idx;
+    if (trn.state == SS_DONE || trn.game != TG_SONGS)
+        return 0;
+    while (i < s->len && !trn_note(i))
+        i++;
+    return i < s->len ? trn_shift(trn_note(i)) : 0;
+}
 static void trn_next(void)
 {
     trn.start16 = (uint16_t)(trn.start16 + trn_dur(trn.idx));
@@ -370,7 +377,7 @@ static void trn_feedback(uint32_t fb)
 /* how far from its moment a BEAT key still counts: ~150 ms, at most half the note (Q16 sixteenths) */
 static int32_t trn_window(uint32_t i)
 {
-    int32_t w = (int32_t)trn.speed[TG_SONGS] * 655, h = (int32_t)trn_dur(i) << 15;
+    int32_t w = (int32_t)trn.speed[TG_SONGS] * 655, h = trn_q16(trn_dur(i)) / 2;
     return w < h ? w : h;
 }
 
@@ -380,13 +387,13 @@ static void trn_judge(uint32_t note)
     const trn_song_t *s = trn_cur_song();
     if (trn.idx >= s->len || trn.mode == TM_WATCH || (trn.state != SS_PLAY && trn.state != SS_COUNT))
         return;
-    if (note != trn_note(trn.idx)) {
+    if (note != trn_keynote(trn_note(trn.idx))) {
         if (trn.mode == TM_WAIT)
             trn.misses++;
         trn_feedback(trn.mode == TM_WAIT ? FB_TRY : FB_OOPS);
         return;
     }
-    if (trn.mode == TM_BEAT && trn.pos < ((int32_t)trn.start16 << 16) - trn_window(trn.idx)) {
+    if (trn.mode == TM_BEAT && trn.pos < (trn_q16(trn.start16)) - trn_window(trn.idx)) {
         trn_feedback(FB_EARLY);                      /* the right key, before its time: it stays lit */
         return;
     }
@@ -406,10 +413,11 @@ static void trn_down(uint32_t k)
         return;
     }
     trn.ktrk[k] = 0;
-    if (trn.game == TG_SONGS) {
-        trn.kn[k][0] = (uint8_t)note;
+    if (trn.game == TG_SONGS) {                      /* (a note past the keys: its key plays the true octave) */
+        uint32_t snd = (uint32_t)((int32_t)note + 12 * trn_cur_shift());
+        trn.kn[k][0] = (uint8_t)snd;
         trn.kc[k] = 1;
-        trn_on_note(TRN_ME, note);
+        trn_on_note(TRN_ME, snd);
         trn_judge(note);
         trn_sounding();
         return;
@@ -493,7 +501,7 @@ static void trn_watch_step(void)
 {
     const trn_song_t *s = trn_cur_song();
     while (trn.idx < s->len) {
-        int32_t st = (int32_t)trn.start16 << 16, d = (int32_t)trn_dur(trn.idx) << 16;
+        int32_t st = trn_q16(trn.start16), d = trn_q16(trn_dur(trn.idx));
         if (trn.pos < st)
             break;
         if (!trn.g_on && trn.pos < st + d - d / 8) {
@@ -519,7 +527,7 @@ static void trn_watch_step(void)
 static void trn_beat_step(void)
 {
     const trn_song_t *s = trn_cur_song();
-    while (trn.idx < s->len && trn.pos > ((int32_t)trn.start16 << 16) + trn_window(trn.idx)) {
+    while (trn.idx < s->len && trn.pos > (trn_q16(trn.start16)) + trn_window(trn.idx)) {
         trn.misses++;
         trn_feedback(FB_MISS);
         trn_next();
@@ -745,17 +753,17 @@ static int32_t trn_target(int32_t *next)
         while (j < s->len && !trn_note(j))
             j++;
         if (j < s->len)
-            *next = trn_key_of(trn_note(j), 0);
-        return trn.g_note ? trn_key_of(trn.g_note, 0) : -1;
+            *next = trn_key_of(trn_keynote(trn_note(j)), 0);
+        return trn.g_note ? trn_key_of(trn_keynote(trn.g_note), 0) : -1;
     }
     {
         uint32_t j = i + 1u;
         while (j < s->len && !trn_note(j))
             j++;
         if (j < s->len && trn.state != SS_STOP)
-            *next = trn_key_of(trn_note(j), 0);
+            *next = trn_key_of(trn_keynote(trn_note(j)), 0);
     }
-    return trn_key_of(trn_note(i), 0);
+    return trn_key_of(trn_keynote(trn_note(i)), 0);
 }
 
 static void trn_leds(void)
@@ -788,6 +796,8 @@ static void trn_leds(void)
         if (TRN_SHOW_NEXT && next >= 0 && next != t)
             trn_put(nd, 14u + (uint32_t)next);       /* the next one: the faint glow (the mid level was too much) */
         trn_put(trn.state == SS_PLAY || trn.state == SS_COUNT ? nl : nb, panel.btn[B_PLAY]);
+        if (trn_cur_shift())                         /* a note past the keys: its OCT button lights */
+            trn_put(nl, panel.btn[trn_cur_shift() > 0 ? B_OCTUP : B_OCTDN]);
     }
     for (c = 0; c < FM1_NCOL; c++) {
         fm1_led[c] = nl[c];
@@ -900,7 +910,7 @@ static void trn_draw_top(void)
     int32_t count = st == SS_COUNT ? ((-trn.pos) + (1 << 18) - 1) >> 18 : 0;
     int32_t next, tg = trn.game == TG_SONGS ? trn_target(&next) : -1;
     h = trn_hash(trn_hash(trn_hash(h, trn.song), st), (uint32_t)count);
-    h = trn_hash(trn_hash(trn_hash(h, (uint32_t)tg), fbon ? trn.fb : 0u), trn.mode);
+    h = trn_hash(trn_hash(trn_hash(h, (uint32_t)tg), fbon ? trn.fb : 0u), trn.mode | (uint32_t)(trn_cur_shift() + 8) << 8);
     if (!trn.force && h == trn.sig[0])
         return;
     trn.sig[0] = h;
@@ -949,6 +959,9 @@ static void trn_draw_top(void)
                 cv_text_in(0, 56, 240, &AF_L, TRN_NN[(TRN_KEY0 + (uint32_t)tg) % 12u], TRN_GO, T_BG);
             if (fbon)
                 cv_text_in(0, 96, 240, &AF_M, TRN_FB[trn.fb % 6u], TRN_FB_C[trn.fb % 6u], T_BG);
+            else if (trn_cur_shift())
+                cv_text_in(0, 98, 240, &AF_S, trn_cur_shift() > 0 ? "HIGH NOTE: OCT+ IS ON" : "LOW NOTE: OCT- IS ON",
+                           TRN_SQ[1], T_BG);
             else if (trn.mode == TM_WAIT)
                 cv_text_in(0, 98, 240, &AF_S, "PLAY THE GREEN KEY", T_MID, T_BG);
         }
@@ -983,7 +996,7 @@ static void trn_draw_keys(void)
                      : (notes >> k) & 1u ? TRN_HELD : blk ? TRN_B_KEY : TRN_W_KEY;
         }
         if (trn.mode == TM_BEAT && trn.state == SS_PLAY && tg >= 0) {   /* how soon: full on the note's beat */
-            int32_t d = ((int32_t)trn.start16 << 16) - trn.pos, look = 4 << 16;
+            int32_t d = (trn_q16(trn.start16)) - trn.pos, look = 4 << 16;
             d = d < 0 ? 0 : d > look ? look : d;
             bar = (uint32_t)(look - d) * 16u / (uint32_t)look;
             barc = 1;
