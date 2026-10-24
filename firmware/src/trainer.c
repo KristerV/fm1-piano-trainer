@@ -23,7 +23,7 @@
 #define TRN_KEY0 53u                 /* key 0 is F3 (MIDI 53), key 26 G5 */
 #define TRN_NKEY 27u
 #define TRN_VEL 100u
-#define TRN_SHOW_NEXT 0              /* SONGS: the key after the one to play half lit (0: only the one to play) */
+#define TRN_SHOW_NEXT 1              /* SONGS, BAND: the key after the one to play a faint glow (0: only the one to play) */
 #define TRN_ME (&trk[0])             /* what the keys play */
 #define TRN_GUIDE (&trk[1])          /* WATCH: the song playing itself (the same sound) */
 
@@ -196,7 +196,7 @@ static void tb_stop(void);
 static void tb_load(void);
 static void tb_input(const int32_t *s);
 static void tb_play_button(void);
-static void tb_leds(uint8_t *nl, uint8_t *nb);
+static void tb_leds(uint8_t *nl, uint8_t *nd, uint8_t *nb);
 static void tb_draw_top(int msg);
 static void tb_draw_keys(void);
 static void tb_draw_squares(void);
@@ -768,7 +768,7 @@ static void trn_leds(void)
     trn_put(trn.game == TG_SONGS ? nl : nd, panel.btn[B_SCL]);
     trn_put(trn.game == TG_BAND ? nl : nd, panel.btn[B_ENV]);
     if (trn.game == TG_BAND) {
-        tb_leds(nl, nb);
+        tb_leds(nl, nd, nb);
     } else if (trn.game == TG_EXPLORE) {
         uint32_t pcs = trn_pcs(trn_root(), trn_minor()), snd = trn.sounding;
         for (k = 0; k < TRN_NKEY; k++) {
@@ -786,7 +786,7 @@ static void trn_leds(void)
         if (t >= 0)
             trn_put(hint ? nb : nl, 14u + (uint32_t)t);   /* after a wrong key: the right one breathes */
         if (TRN_SHOW_NEXT && next >= 0 && next != t)
-            trn_put(nm, 14u + (uint32_t)next);
+            trn_put(nd, 14u + (uint32_t)next);       /* the next one: the faint glow (the mid level was too much) */
         trn_put(trn.state == SS_PLAY || trn.state == SS_COUNT ? nl : nb, panel.btn[B_PLAY]);
     }
     for (c = 0; c < FM1_NCOL; c++) {

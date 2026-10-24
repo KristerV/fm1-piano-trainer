@@ -313,14 +313,35 @@ static void tb_play_button(void)
         trn.req_stop = 1;
 }
 
-static void tb_leds(uint8_t *nl, uint8_t *nb)
+/* LEARN: the keys of the step after the current one (bit k), 0 at the part's very end */
+static uint32_t tb_next_keys(void)
 {
-    uint32_t done, m, k;
+    const trn_part_t *p = tb_part(tb.cur);
+    uint32_t j, e, m = 0;
+    if (tb.state != BS_LEARN || !p->nev)
+        return 0;
+    j = tb_group_end(p, tb.i);
+    if (j >= p->nev) {                              /* round again, or the part is done */
+        if (tb.r + 1u >= tb_rounds(p) && tb.pass + 1u >= (tb.rep ? tb.rep : 1u))
+            return 0;
+        j = 0;
+    }
+    for (e = tb_group_end(p, j); j < e; j++)
+        m |= 1u << (p->ev[3u * j + 1u] - TRN_KEY0);
+    return m;
+}
+
+static void tb_leds(uint8_t *nl, uint8_t *nd, uint8_t *nb)
+{
+    uint32_t done, m, k, nx = TRN_SHOW_NEXT ? tb_next_keys() : 0u;
     int hint = trn.fb == FB_TRY && fm1_ms - trn.fb_ms < 1500u;
     m = tb.state == BS_LISTEN || tb.state == BS_FINALE ? tb.lit : tb_targets(&done);
-    for (k = 0; k < TRN_NKEY; k++)
+    for (k = 0; k < TRN_NKEY; k++) {
         if ((m >> k) & 1u)
             trn_put(hint && tb.state == BS_LEARN ? nb : nl, 14u + k);   /* after a wrong key: the lit ones breathe */
+        else if ((nx >> k) & 1u)
+            trn_put(nd, 14u + k);                    /* the next step: the faint glow */
+    }
     trn_put(tb.state == BS_STOP ? nb : nl, panel.btn[B_PLAY]);
 }
 
