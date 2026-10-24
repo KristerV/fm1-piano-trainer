@@ -220,7 +220,10 @@ def main():
     src = TRAINER.read_text()
     if f" {ident}[]" in src:
         sys.exit(f"addsong: {ident} is in trainer.c already (remove it first, or pick another name)")
-    src = src.replace("typedef struct { const char *name; uint8_t root,", arr + "typedef struct { const char *name; uint8_t root,", 1)
+    anchor = "static const trn_song_t TRN_SONGS[] = {"
+    if anchor not in src:
+        sys.exit("addsong: cannot find TRN_SONGS in trainer.c")
+    src = src.replace(anchor, arr + "\n" + anchor, 1)
     m = re.search(r"static const trn_song_t TRN_SONGS\[\] = \{\n(.*?)\n\};", src, re.S)
     src = src[:m.end(1) + 1] + entry + src[m.end(1) + 1:]
     TRAINER.write_text(src)
