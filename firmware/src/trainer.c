@@ -7,7 +7,7 @@
  *   MASTER  volume              SELECT     the game (also FX, SCL, ENV)
  *   PRESETS the speed (BPM)     ALGORITHM  the sound (BAND: the chosen part's)
  *
- *   EXPLORE  KNOB 1 the chord's root, 2 its kind (MAJOR, MINOR, 7 ..), 4 the style (ONE note, the
+ *   EXPLORE  KNOB 1 the root, 2 the scale (MAJOR, MINOR), 3 its notes (FULL: 7, PENTA: 5), 4 the style (ONE note, the
  *            CHORD, or ARP: the chord one note at a time). Its notes light up. OCT- / OCT+ move the sound.
  *   SONGS    KNOB 1 the song, 2 the part (ALL or four bars at a time), 3 the lights: the keys ahead (0, 1, 2:
  *            they strobe; the key to play is always lit). The buttons are the ways to play:
@@ -175,6 +175,16 @@ static const uint8_t S_MARIO[] = {             /* smb_over.mid, track 1 */
     77,2, 0,1, 77,2, 0,2, 76,2, 0,2, 74,2, 0,2, 72,2,
 };
 
+static const uint8_t S_MOUNTAIN_KING[] = {             /* letters */
+    62,2, 64,2, 65,2, 67,2, 69,2, 65,2, 69,4, 68,2, 64,2, 68,4, 67,2, 63,2,
+    67,4, 62,2, 64,2, 65,2, 67,2, 69,2, 65,2, 69,2, 74,2, 72,2, 69,2, 65,2,
+    69,2, 72,8, 62,2, 64,2, 65,2, 67,2, 69,2, 65,2, 69,4, 68,2, 64,2, 68,4,
+    67,2, 63,2, 67,4, 62,2, 64,2, 65,2, 67,2, 69,2, 65,2, 69,2, 74,2, 72,2,
+    69,2, 65,2, 69,2, 72,8, 69,2, 71,2, 72,2, 74,2, 76,2, 72,2, 76,4, 75,2,
+    71,2, 75,4, 74,2, 70,2, 74,4, 69,2, 71,2, 72,2, 74,2, 76,2, 72,2, 76,2,
+    81,2, 79,2, 76,2, 72,2, 76,2, 79,8,
+};
+
 static const trn_song_t TRN_SONGS[] = {
     TRN_SONGM("ROW YOUR BOAT", 0, 0, 100, 4, 6, 2, 0, S_ROW),     /* 6/8: two dotted quarters a bar */
     TRN_SONG("TWINKLE TWINKLE", 0, 0, 100, S_TWINKLE),
@@ -186,6 +196,7 @@ static const trn_song_t TRN_SONGS[] = {
     TRN_SONG("KOROBEINIKI", 4, 1, 120, S_KOROB),
     TRN_SONGT("MARIO", 0, 0, 80, 12, S_MARIO),
     TRN_SONGT("MARIO 3", 0, 0, 100, 12, S_MARIO_3),
+    TRN_SONG("MOUNTAIN KING", 2, 1, 110, S_MOUNTAIN_KING),
 };
 #define TRN_NSONG (sizeof TRN_SONGS / sizeof TRN_SONGS[0])
 
@@ -195,18 +206,14 @@ static const char *const TRN_GAME[TG_N] = {"EXPLORE", "SONGS", "BAND"};
 static const char *const TRN_MODE[TM_N] = {"WATCH", "WAIT", "REC"};
 static const uint8_t TRN_WHITE[16] = {0, 2, 4, 6, 7, 9, 11, 12, 14, 16, 18, 19, 21, 23, 24, 26};
 
-/* EXPLORE's chords: the name after the root, the long name, the notes over the root */
-typedef struct { const char *suffix, *name; uint8_t n, iv[4]; } trn_ctype_t;
-static const trn_ctype_t TRN_CT[] = {
-    {"", "MAJOR", 3, {0, 4, 7}},           {"M", "MINOR", 3, {0, 3, 7}},           {"7", "SEVEN", 4, {0, 4, 7, 10}},
-    {"MAJ7", "MAJOR 7", 4, {0, 4, 7, 11}}, {"M7", "MINOR 7", 4, {0, 3, 7, 10}},    {"SUS4", "SUS 4", 3, {0, 5, 7}},
-    {"DIM", "DIMINISHED", 3, {0, 3, 6}},   {"AUG", "AUGMENTED", 3, {0, 4, 8}},
-};
-#define TRN_NCT (sizeof TRN_CT / sizeof TRN_CT[0])
+/* EXPLORE's scales: major and natural minor (7 notes), and their pentatonics (5: without the 4th and 7th, or the 2nd
+ * and 6th: the notes that never clash) */
+static const uint8_t TRN_SCALE[2][7] = {{0, 2, 4, 5, 7, 9, 11}, {0, 2, 3, 5, 7, 8, 10}};
+static const uint8_t TRN_PENTA[2][5] = {{0, 2, 4, 7, 9}, {0, 3, 5, 7, 10}};
 
 static struct {
     /* the main loop's (the ISR reads them) */
-    uint8_t game, root, ctype, shape, song, part, hint, mode;
+    uint8_t game, root, minor, penta, shape, song, part, hint, mode;   /* EXPLORE: root, minor, penta; SONGS: the rest */
     uint8_t sound[TG_N];
     int8_t oct;                                       /* EXPLORE: -2 .. +2 */
     uint16_t speed[TG_N];                             /* EXPLORE: the ARP's eighths; SONGS, BAND: quarters */
@@ -405,14 +412,38 @@ static void trn_sounding(void)
     trn.sounding = m;
 }
 
-/* EXPLORE: the chord of the CHORD knob's kind on a note */
+/* EXPLORE: the scale's notes as pitch classes (bit 0 = C) */
+static uint32_t trn_scale_pcs(void)
+{
+    uint32_t m = 0, i, mi = trn.minor & 1u;
+    if (trn.penta)
+        for (i = 0; i < 5u; i++)
+            m |= 1u << ((trn.root + TRN_PENTA[mi][i]) % 12u);
+    else
+        for (i = 0; i < 7u; i++)
+            m |= 1u << ((trn.root + TRN_SCALE[mi][i]) % 12u);
+    return m;
+}
+
+/* EXPLORE CHORD, ARP: a note's chord in the key, the key's own triad on it (C in C major: C E G, D: D F A); a note
+ * outside the key: its major triad */
 static uint32_t trn_chord(uint32_t note, uint8_t *out)
 {
-    const trn_ctype_t *c = &TRN_CT[trn.ctype % TRN_NCT];
-    uint32_t i;
-    for (i = 0; i < c->n; i++)
-        out[i] = (uint8_t)(note + c->iv[i]);
-    return c->n;
+    const uint8_t *sc = TRN_SCALE[trn.minor & 1u];
+    uint32_t pc = (note + 12u - trn.root) % 12u, d, j;
+    out[0] = (uint8_t)note;
+    for (d = 0; d < 7u && sc[d] != pc; d++)
+        ;
+    if (d == 7u) {
+        out[1] = (uint8_t)(note + 4u);
+        out[2] = (uint8_t)(note + 7u);
+        return 3;
+    }
+    for (j = 1; j < 3u; j++) {
+        uint32_t e = d + 2u * j;
+        out[j] = (uint8_t)(note + sc[e % 7u] + (e >= 7u ? 12u : 0u) - sc[d]);
+    }
+    return 3;
 }
 
 static void trn_arp_stop(void)
@@ -932,7 +963,9 @@ static void trn_input(void)
             if (s[0])
                 trn.root = (uint8_t)trn_wrap(trn.root, s[0], 12);
             if (s[1])
-                trn.ctype = (uint8_t)trn_wrap(trn.ctype, s[1], TRN_NCT);
+                trn.minor = (uint8_t)trn_clamp(trn.minor + s[1], 0, 1);
+            if (s[2])
+                trn.penta = (uint8_t)trn_clamp(trn.penta + s[2], 0, 1);
             if (s[3]) {
                 trn.shape = (uint8_t)trn_clamp(trn.shape + s[3], 0, TS_N - 1);
                 trn_reset_sound();
@@ -1018,16 +1051,13 @@ static void trn_leds(void)
     if (trn.game == TG_BAND) {
         tb_leds(nl, nd, nb);
     } else if (trn.game == TG_EXPLORE) {
-        const trn_ctype_t *ct = &TRN_CT[trn.ctype % TRN_NCT];
-        uint32_t pcs = 0, snd = trn.sounding;
-        for (k = 0; k < ct->n; k++)
-            pcs |= 1u << ((trn.root + ct->iv[k]) % 12u);
+        uint32_t pcs = trn_scale_pcs(), snd = trn.sounding;
         for (k = 0; k < TRN_NKEY; k++) {
             uint32_t pc = (TRN_KEY0 + k) % 12u;
             if (pc == trn.root || ((snd >> k) & 1u))
                 trn_put(nl, 14u + k);                /* the root and what sounds: lit */
             else if ((pcs >> pc) & 1u)
-                trn_put(nm, 14u + k);                /* the chord's other notes: the mid level */
+                trn_put(nm, 14u + k);                /* the scale's other notes: the mid level */
         }
         if (trn.oct)
             trn_put(nl, panel.btn[trn.oct < 0 ? B_OCTDN : B_OCTUP]);
@@ -1155,21 +1185,20 @@ static void trn_view_common(trn_view_t *v)
 static void trn_view_explore(trn_view_t *v)
 {
     static const char *const SHAPE[TS_N] = {"ONE", "CHORD", "ARP"};
-    const trn_ctype_t *ct = &TRN_CT[trn.ctype % TRN_NCT];
-    trn_cat(v->big, sizeof v->big, TRN_NN[trn.root], ct->suffix);
+    trn_cat(v->big, sizeof v->big, TRN_NN[trn.root], 0);
     v->bigc = T_TEXT;
     if (trn.oct)
         trn_cat(v->sub, sizeof v->sub, trn.oct > 0 ? (trn.oct > 1 ? "OCT +2" : "OCT +1") : (trn.oct < -1 ? "OCT -2" : "OCT -1"), 0);
     v->subc = TRN_ROOT;
     trn_cat(v->name, sizeof v->name, TRN_NN[trn.root], 0);
-    trn_cat(v->name2, sizeof v->name2, ct->name, 0);
+    trn_cat(v->name2, sizeof v->name2, trn.minor ? "MINOR" : "MAJOR", trn.penta ? " PENTA" : "");
     v->sqn[0] = "ROOT";  trn_cat(v->sqv[0], 12, TRN_NN[trn.root], 0);
-    v->sqn[1] = "CHORD"; trn_cat(v->sqv[1], 12, ct->suffix[0] ? ct->suffix : "MAJ", 0); trn_cat(v->sqs[1], 12, ct->name, 0);
-    v->sqn[2] = "";                                  /* (the sound: ALGORITHM) */
+    v->sqn[1] = "SCALE"; trn_cat(v->sqv[1], 12, trn.minor ? "MINOR" : "MAJOR", 0); trn_cat(v->sqs[1], 12, trn.minor ? "SAD" : "HAPPY", 0);
+    v->sqn[2] = "NOTES"; trn_cat(v->sqv[2], 12, trn.penta ? "PENTA" : "FULL", 0); trn_cat(v->sqs[2], 12, trn.penta ? "5 NOTES" : "7 NOTES", 0);
     v->sqn[3] = "STYLE"; trn_cat(v->sqv[3], 12, SHAPE[trn.shape % TS_N], 0);
     if (trn.shape == TS_ONE)
         trn_cat(v->sqs[3], 12, "NOTE", 0);
-    v->sqon[0] = v->sqon[1] = v->sqon[3] = 1;
+    v->sqon[0] = v->sqon[1] = v->sqon[2] = v->sqon[3] = 1;
 }
 
 static void trn_view_songs(trn_view_t *v)

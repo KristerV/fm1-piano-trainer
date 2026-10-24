@@ -1,16 +1,19 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-only
-"""The BAND game's built-in songs, written readably, turned into C (firmware/src/trainer_bands.h, between the
-makebands markers). Edit a song here, then: python3 tools/makebands.py && ~/fm1/rebuild.sh fw
+"""The BAND game's built-in grooves, written readably, turned into C (firmware/src/trainer_bands.h, between the
+makebands markers). Edit a groove here, then: python3 tools/makebands.py && ~/fm1/rebuild.sh fw
 
-A song: name, tempo (quarters a minute), steps a bar (16 in 4/4, 12 in 3/4), parts in the order they are learned.
+Each groove is a style's own beat, with a bass line and chords in that style (written for the trainer, no song's
+melody): learn the drums, then the bass, then the keys.
+
+A groove: name, tempo (quarters a minute), steps a bar (16 in 4/4), parts in the order they are learned.
   drums  {lane: "x...x..."}: one character a sixteenth, x a hit; the lanes are SLOOP's sixteen sounds, each on its
          white key from F3: KICK F3, SNARE A3, CLAP B3, HAT C4, OPEN D4, RIM F4, LOWTOM A4, HITOM B4, CRASH C5,
          RIDE D5, SHAKER E5, CONGA F5, BELL G5. A part's loop is its pattern's length.
-  notes  "C4:4 E4:4 -:8": a note (C D E F G A B, # or b, octave) and its length in sixteenths, - a rest. Every
-         note on the keys (F3 .. G5); oct: the sound that many octaves away (a bass -1).
+  notes  "C4:4 E4:4 -:8 Am:16": a note (C D E F G A B, # or b, octave) or a chord (CHORDS below: its notes together)
+         and its length in sixteenths, - a rest. Every note on the keys (F3 .. G5); oct: the sound that many octaves
+         away (a bass -1 or -2).
   sound  Felucca's engine and preset (engines.c): drums (10, kit 0 DRUM, 1 DEEP, 2 TIGHT, 3 PERC).
-The melodies are old public domain tunes.
 """
 import re
 import sys
@@ -22,67 +25,74 @@ LANES = {"KICK": 0, "KICK2": 1, "SNARE": 2, "CLAP": 3, "HAT": 4, "OPEN": 5, "PED
          "LOWTOM": 9, "HITOM": 10, "CRASH": 11, "RIDE": 12, "SHAKER": 13, "CONGA": 14, "BELL": 15}
 WHITE = [0, 2, 4, 6, 7, 9, 11, 12, 14, 16, 18, 19, 21, 23, 24, 26]
 NN = {"C": 0, "D": 2, "E": 4, "F": 5, "G": 7, "A": 9, "B": 11}
+CHORDS = {                                              # triads, close together on the keys
+    "Am": "A3 C4 E4", "F": "F3 A3 C4", "C": "C4 E4 G4", "G": "G3 B3 D4", "Em": "E4 G4 B4", "Dm": "D4 F4 A4",
+    "D": "D4 F#4 A4", "E": "E4 G#4 B4", "Bb": "Bb3 D4 F4",
+}
 DRUM, DEEP, TIGHT, PERC = (10, 0), (10, 1), (10, 2), (10, 3)
 SUB_BASS, FM_BASS = (0, 7), (12, 2)
-PIANO, EPIANO, ORGAN, BELLS, MARIMBA, STRINGS, BRASS = (4, 0), (12, 0), (7, 0), (12, 1), (9, 1), (0, 11), (0, 9)
+PIANO, EPIANO, ORGAN, STRINGS, SOFT_PAD = (4, 0), (12, 0), (7, 0), (0, 11), (0, 1)
 
 
 def bars(*b):
     return " ".join(b)
 
 
-def boogie(root):                                       # the boogie-woogie walk, eighths: 1 3 5 6 b7 6 5 3
-    r = {"C": "C4 E4 G4 A4 A#4 A4 G4 E4", "F": "F3 A3 C4 D4 D#4 D4 C4 A3", "G": "G3 B3 D4 E4 F4 E4 D4 B3"}[root]
-    return " ".join(n + ":2" for n in r.split())
+def each(pattern, roots):                               # a bar's pattern on each root: "R:2" -> "A3:2"
+    return " ".join(pattern.replace("R", r) for r in roots)
 
 
 SONGS = [
-    dict(name="ROCK N ROLL", bpm=110, bar=16, parts=[
-        ("DRUMS", DRUM, 0, {"KICK": "x.......x.......", "SNARE": "....x.......x...", "HAT": "x.x.x.x.x.x.x.x."}),
-        ("BASS", FM_BASS, -1, bars(*[boogie("C")] * 7, boogie("G"))),
-        ("MELODY", BRASS, 0, bars(                      # When the Saints Go Marching In
-            "-:4 C4:4 E4:4 F4:4", "G4:16", "-:4 C4:4 E4:4 F4:4", "G4:16",
-            "-:4 C4:4 E4:4 F4:4", "G4:8 E4:8", "C4:8 E4:8", "D4:16")),
+    dict(name="ROCK", bpm=115, bar=16, parts=[       # the backbeat: kick 1 and 3, snare 2 and 4, eighth hats
+        ("DRUMS", DRUM, 0, {"KICK": "x.......x.x.....", "SNARE": "....x.......x...", "HAT": "x.x.x.x.x.x.x.x."}),
+        ("BASS", FM_BASS, -1, each("R:2 R:2 R:2 R:2 R:2 R:2 R:2 R:2", ["A3", "F3", "C4", "G3"])),
+        ("KEYS", PIANO, 0, "Am:8 Am:8 F:8 F:8 C:8 C:8 G:8 G:8"),
     ]),
-    dict(name="REGGAE", bpm=80, bar=16, parts=[
-        ("DRUMS", DRUM, 0, {"KICK": "........x.......", "RIM": "........x.......", "HAT": "..x...x...x...x."}),
-        ("BASS", SUB_BASS, -1, bars(*[{"C": "C4:6 -:2 E4:2 G4:2 -:4", "F": "F3:6 -:2 A3:2 C4:2 -:4",
-                                       "G": "G3:6 -:2 B3:2 D4:2 -:4"}[c] for c in "CCFCCGCC"])),
-        ("MELODY", ORGAN, 0, bars(                      # Michael, Row the Boat Ashore
-            "C4:4 E4:4 G4:6 E4:2", "G4:4 A4:4 G4:8", "E4:4 G4:4 A4:8", "G4:16",
-            "E4:4 G4:4 G4:6 E4:2", "F4:4 E4:4 D4:8", "C4:4 D4:4 E4:6 D4:2", "C4:16")),
+    dict(name="FUNK", bpm=100, bar=16, parts=[       # the one, syncopated kicks, short chord stabs
+        ("DRUMS", TIGHT, 0, {"KICK": "x..x......x.....", "SNARE": "....x.......x...", "HAT": "x.x.x.x.x.x.x.x."}),
+        ("BASS", FM_BASS, -2, bars("E4:2 -:1 E4:1 -:2 E5:1 -:1 D5:2 -:2 G4:1 A4:1 B4:2",
+                                   "E4:2 -:1 E4:1 -:2 E5:1 -:1 D5:2 -:1 B4:1 -:1 A4:1 G4:2")),
+        ("KEYS", EPIANO, 0, bars("-:2 Em:1 -:3 Em:1 -:5 Em:2 -:2", "-:2 Em:1 -:3 Em:1 -:5 Em:2 -:2")),
     ]),
-    dict(name="HIP HOP", bpm=90, bar=16, parts=[
-        ("DRUMS", DEEP, 0, {"KICK": "x.........x.....", "SNARE": "....x.......x...", "HAT": "x.x.x.x.x.x.x.x."}),
-        ("BASS", SUB_BASS, -1, bars("D4:6 -:2 D4:2 -:2 D4:4", "A3:6 -:2 A3:2 -:2 E4:4",
-                                    "D4:6 -:2 D4:2 -:2 D4:4", "F3:6 -:2 F3:2 -:2 C4:4")),
-        ("MELODY", EPIANO, 0, bars(                     # Grieg, In the Hall of the Mountain King (in D minor)
-            "D4:2 E4:2 F4:2 G4:2 A4:2 F4:2 A4:4", "G#4:2 E4:2 G#4:4 G4:2 D#4:2 G4:4",
-            "D4:2 E4:2 F4:2 G4:2 A4:2 F4:2 A4:2 D5:2", "C5:2 A4:2 F4:2 A4:2 C5:8")),
+    dict(name="HIP HOP", bpm=88, bar=16, parts=[     # boom bap: a lazy kick, a hard snare on 2 and 4
+        ("DRUMS", DEEP, 0, {"KICK": "x......x..x.....", "SNARE": "....x.......x...", "HAT": "x.x.x.x.x.x.x.x."}),
+        ("BASS", SUB_BASS, -1, bars("D4:6 -:2 D4:2 F4:2 A4:4", "A3:6 -:2 A3:2 C4:2 E4:4")),
+        ("KEYS", EPIANO, 0, "Dm:16 Am:16"),
     ]),
-    dict(name="LATIN", bpm=100, bar=16, parts=[
-        ("DRUMS", PERC, 0, {"KICK": "x.......x.......", "RIM": "....x.......x...", "SHAKER": "x.x.x.x.x.x.x.x."}),
-        ("BASS", SUB_BASS, -1, bars(*[{"C": "C4:4 -:4 G3:4 -:4", "G": "G3:4 -:4 D4:4 -:4"}[c] for c in "CCGC"])),
-        ("MELODY", MARIMBA, 0, bars(                    # La Cucaracha
-            "G4:2 G4:2 G4:2 C5:6 E5:4", "G4:2 G4:2 G4:2 C5:6 E5:4",
-            "C5:2 C5:2 B4:2 B4:2 A4:2 A4:2 G4:4", "G4:8 -:8")),
+    dict(name="REGGAETON", bpm=95, bar=16, parts=[   # the dembow: kick on every beat, the snare's 3-3-2
+        ("DRUMS", DEEP, 0, {"KICK": "x...x...x...x...", "SNARE": "...x..x....x..x."}),
+        ("BASS", SUB_BASS, -1, each("R:3 R:3 R:2 R:3 R:3 R:2", ["A3", "F3", "C4", "G3"])),
+        ("KEYS", SOFT_PAD, 0, "Am:16 F:16 C:16 G:16"),
     ]),
-    dict(name="DISCO", bpm=115, bar=16, parts=[
+    dict(name="BOSSA NOVA", bpm=125, bar=16, parts=[  # Brazil: the rim's clave, a soft kick, root and fifth
+        ("DRUMS", PERC, 0, {"KICK": "x.....x.x.....x.", "RIM": "x..x..x...x..x..", "HAT": "x.x.x.x.x.x.x.x."}),
+        ("BASS", SUB_BASS, -1, bars("D4:6 A3:2 D4:6 A3:2", "G3:6 D4:2 G3:6 D4:2", "C4:6 G3:2 C4:6 G3:2",
+                                    "C4:6 G3:2 C4:6 G3:2")),
+        ("KEYS", EPIANO, 0, "Dm:6 Dm:10 G:6 G:10 C:6 C:10 C:6 C:10"),
+    ]),
+    dict(name="DISCO", bpm=120, bar=16, parts=[      # four on the floor, open hats between, the octave bass
         ("DRUMS", TIGHT, 0, {"KICK": "x...x...x...x...", "CLAP": "....x.......x...", "OPEN": "..x...x...x...x."}),
-        ("BASS", FM_BASS, -1, bars(*[(" ".join([f"{c}:2 {c[0]}{int(c[1]) + 1}:2"] * 4))
-                                     for c in ("C4", "G3", "C4", "G3")])),
-        ("MELODY", STRINGS, 0, bars(                    # Oh! Susanna
-            "C4:2 D4:2 E4:2 G4:2 G4:3 A4:1 G4:2 E4:2", "C4:3 D4:1 E4:2 E4:2 D4:2 C4:2 D4:4",
-            "C4:2 D4:2 E4:2 G4:2 G4:3 A4:1 G4:2 E4:2", "C4:3 D4:1 E4:2 E4:2 D4:2 D4:2 C4:4")),
+        ("BASS", FM_BASS, -1, bars(*[" ".join([f"{r}:2 {r[:-1]}{int(r[-1]) + 1}:2"] * 4) for r in ("A3", "D4")])),
+        ("KEYS", STRINGS, 0, "Am:16 Dm:16"),
     ]),
-    dict(name="WALTZ", bpm=110, bar=12, parts=[
-        ("DRUMS", DRUM, 0, {"KICK": "x...........", "HAT": "....x...x..."}),
-        ("BASS", SUB_BASS, -1, bars(*[f"{c}:4 -:8" for c in ("C4", "C4", "G3", "G3", "C4", "C4", "F3", "G3", "C4")])),
-        ("MELODY", BELLS, 0, bars(                      # Happy Birthday
-            "-:8 G4:3 G4:1", "A4:4 G4:4 C5:4", "B4:8 G4:3 G4:1", "A4:4 G4:4 D5:4", "C5:8 G4:3 G4:1",
-            "G5:4 E5:4 C5:4", "B4:4 A4:4 F5:3 F5:1", "E5:4 C5:4 D5:4", "C5:8 -:4")),
+    dict(name="REGGAE", bpm=78, bar=16, parts=[      # the one drop: kick and rim on 3 only; the keys' chop on 2 and 4
+        ("DRUMS", DRUM, 0, {"KICK": "........x.......", "RIM": "........x.......", "HAT": "..x...x...x...x."}),
+        ("BASS", SUB_BASS, -1, bars("C4:6 -:2 E4:2 G4:2 -:4", "F3:6 -:2 A3:2 C4:2 -:4", "G3:6 -:2 B3:2 D4:2 -:4",
+                                    "F3:6 -:2 A3:2 C4:2 -:4")),
+        ("KEYS", ORGAN, 0, bars("-:4 C:2 -:6 C:2 -:2", "-:4 F:2 -:6 F:2 -:2", "-:4 G:2 -:6 G:2 -:2",
+                                "-:4 F:2 -:6 F:2 -:2")),
     ]),
 ]
+
+
+def key_of(n, tok):
+    m = re.fullmatch(r"([A-G])([#b]?)(\d)", n)
+    if not m:
+        sys.exit(f"makebands: cannot read {tok}")
+    key = 12 * (int(m.group(3)) + 1) + NN[m.group(1)] + {"#": 1, "b": -1, "": 0}[m.group(2)]
+    if not 53 <= key <= 79:
+        sys.exit(f"makebands: {tok} is not on the keys (F3 .. G5)")
+    return key
 
 
 def note_events(text):
@@ -90,14 +100,10 @@ def note_events(text):
     for tok in text.split():
         n, d = tok.split(":")
         d = int(d)
-        if n != "-":
-            m = re.fullmatch(r"([A-G])([#b]?)(\d)", n)
-            if not m:
-                sys.exit(f"makebands: cannot read {tok}")
-            key = 12 * (int(m.group(3)) + 1) + NN[m.group(1)] + {"#": 1, "b": -1, "": 0}[m.group(2)]
-            if not 53 <= key <= 79:
-                sys.exit(f"makebands: {tok} is not on the keys (F3 .. G5)")
-            ev.append((t, key, d))
+        if n in CHORDS:
+            ev += [(t, key_of(c, tok), d) for c in CHORDS[n].split()]
+        elif n != "-":
+            ev.append((t, key_of(n, tok), d))
         t += d
     return ev, t
 
@@ -118,7 +124,7 @@ def main():
             if steps % song["bar"] or steps > 255:
                 sys.exit(f"makebands: {song['name']} {role}: {steps} steps, not whole bars or too long")
             arrays.append(f"static const uint8_t {ident}_{role}[] = {{" +
-                          " ".join(f"{s},{k},{d}," for s, k, d in ev) + "};")
+                          " ".join(f"{s},{k},{d}," for s, k, d in sorted(ev)) + "};")
             parts.append(f'TRN_PART("{role}", {1 if isinstance(data, dict) else 0}, {eng}, {pre}, {oct_}, {steps}, '
                          f'{ident}_{role})')
         pad = " " * (len(song["name"]) + 13)
@@ -130,7 +136,7 @@ def main():
     h = h[:e0 + len(BEGIN)] + "\n" + "\n".join(entries) + "\n    " + h[e1:]
     h = h[:a0 + len(BEGIN)] + "\n" + "\n".join(arrays) + "\n" + h[a1:]
     BANDS.write_text(h)
-    print(f"{len(SONGS)} songs -> {BANDS}")
+    print(f"{len(SONGS)} grooves -> {BANDS}")
 
 
 if __name__ == "__main__":

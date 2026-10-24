@@ -4,6 +4,12 @@
 
   tools/addband.py FILE.sloopsong|SLOOP-backup.json --list
   tools/addband.py FILE --section A "MY BAND" [--insert] [--all-drums] [--bpm N]
+  tools/addband.py SONG.mid --list
+  tools/addband.py SONG.mid "MY BAND" [--from-bar N] [--bars 4] [--drums T] [--bass T] [--melody T] [--insert]
+
+From a MIDI file: --bars bars (default 4) from bar --from-bar (default: the first with notes): DRUMS from the drum
+channel (10; or --drums T), BASS the lowest track's line (or --bass T), MELODY the highest's (or --melody T), one
+note a sixteenth (the bass its lowest, the melody its top). --list shows the tracks.
 
 FILE is a song exported by SLOOP's web editor (Export this song) or a full backup (Save a backup).
 --section: A B C D (SLOOP's sections) or LOOP (the music being worked on). The parts, learned in this order:
@@ -56,6 +62,8 @@ SOUND_BY_WORD = [
     (("PLUCK",), (0, 8, "PLUCK")),
     (("LEAD", "HOOVER"), (0, 0, "SAW LEAD")),
 ]
+LANE_OF_GM = [1, 0, 7, 2, 3, 8, 9, 4, 9, 6, 9, 5, 10, 10, 11, 10, 12, 11, 12, 13, 11, 15, 11, 13, 12, 14, 14, 14,
+              14, 14, 14, 14, 15, 15, 13, 13, 15, 15, 13, 13, 7, 7, 7, 14, 14, 15, 15]   # GM 35..81 -> a lane (SLOOP drums.c)
 SOUND_BY_ENGINE = {"SAMPLE": (4, 0, "PIANO"), "DRAWBAR": (7, 0, "ORGAN"), "FORMANT": (5, 0, "CHOIR"),
                    "LOFI": (3, 0, "8-BIT"), "PHYS": (9, 1, "MARIMBA"), "FM6": (12, 0, "E-PIANO")}
 NN = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
@@ -140,6 +148,75 @@ def sound(eng, pre, role):
     return SOUND_BY_ENGINE.get(e, (12, 0, "E-PIANO"))
 
 
+def midi_parts(a):
+    """DRUMS, BASS, MELODY from bars of a MIDI file (4/4), every step a sixteenth"""
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from addsong import read_midi
+    div, tracks, tempo = read_midi(a.file)
+    bar, q = 4 * div, div / 4.0
+    if a.list:
+        for ti, (nm, ns) in enumerate(tracks):
+            if ns:
+                chs = sorted({n[3] + 1 for n in ns})
+                avg = sum(n[2] for n in ns) / len(ns)
+                print(f"track {ti}: {len(ns):4} notes, channel {','.join(map(str, chs))}, "
+                      f"{'drums' if chs == [10] else f'pitch {avg:.0f}'}  {nm}")
+        print(f"{max((n[1] for _, ns in tracks for n in ns), default=0) / bar:.0f} bars")
+        return None
+    notes = [(ti, n) for ti, (_, ns) in enumerate(tracks) for n in ns]
+    if not notes:
+        sys.exit("addband: no notes in that file")
+    fb = a.from_bar or min(n[0] for _, n in notes) // bar + 1
+    nb = max(1, min(15, a.bars))
+    t0, t1, steps = (fb - 1) * bar, (fb - 1 + nb) * bar, nb * 16
+    step = lambda t: int(round((t - t0) / q))
+    inside = lambda n: t0 <= n[0] < t1 and step(n[0]) < steps
+    dtr = {int(x) for x in a.drums.split(",")} if a.drums else None
+    dev = set()
+    for ti, n in notes:
+        if (ti in dtr) if dtr else n[3] == 9:
+            if inside(n):
+                lane = LANE_OF_GM[n[2] - 35] if 35 <= n[2] <= 81 else (0 if n[2] < 35 else 13)
+                lane = lane if a.all_drums else SIMPLE_LANE.get(lane)
+                if lane is not None:
+                    dev.add((step(n[0]), KEY0 + WHITE[lane], 1))
+    cands = []
+    for ti, (nm, ns) in enumerate(tracks):
+        w = [n for n in ns if n[3] != 9 and inside(n) and not (dtr and ti in dtr)]
+        if len(w) >= 4:
+            cands.append((sum(n[2] for n in w) / len(w), ti))
+    cands.sort()
+    bt = a.bass if a.bass is not None else (cands[0][1] if cands else None)
+    mt = a.melody if a.melody is not None else (cands[-1][1] if len(cands) > 1 else None)
+
+    def line(ti, low):
+        by = {}
+        for n in tracks[ti][1]:
+            if n[3] == 9 or not inside(n):
+                continue
+            s0 = step(n[0])
+            e = max(s0 + 1, step(n[1]))
+            if s0 not in by or (n[2] < by[s0][1] if low else n[2] > by[s0][1]):
+                by[s0] = (e, n[2])
+        ks = sorted(by)
+        return [(s0, by[s0][1], max(1, min(by[s0][0], ks[i + 1] if i + 1 < len(ks) else steps) - s0))
+                for i, s0 in enumerate(ks)]
+    parts = []
+    if dev:
+        parts.append(("DRUMS", 1, 10, 0, 0, steps, sorted(dev)))
+    if bt is not None:
+        ev, oc = fit(line(bt, True))
+        oc = max(oc, -((min(e[1] for e in ev) - 33) // 12))
+        parts.append(("BASS", 0, 0, 7, oc, steps, ev))
+    if mt is not None and mt != bt:
+        ev, oc = fit(line(mt, False))
+        parts.append(("MELODY", 0, 12, 0, oc, steps, ev))
+    bpm = a.bpm or (round(60000000 / tempo) if tempo else 100)
+    print(f"bars {fb}-{fb + nb - 1}: drums {'channel 10' if not dtr else a.drums}, bass track {bt}, melody track {mt}",
+          file=sys.stderr)
+    return bpm, parts, f"bars {fb}-{fb + nb - 1}"
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("file")
@@ -149,7 +226,17 @@ def main():
     ap.add_argument("--all-drums", action="store_true", help="keep every drum sound (not only kick, snare, hat)")
     ap.add_argument("--bpm", type=int, help="the tempo (default: the section's)")
     ap.add_argument("--insert", action="store_true", help="add it to trainer_bands.h")
+    ap.add_argument("--from-bar", type=int, help="MIDI: the first bar (1 ..)")
+    ap.add_argument("--bars", type=int, default=4, help="MIDI: how many bars (default 4, at most 15)")
+    ap.add_argument("--drums", help="MIDI: the drum track(s), e.g. 3 or 3,4 (default: channel 10)")
+    ap.add_argument("--bass", type=int, help="MIDI: the bass track")
+    ap.add_argument("--melody", type=int, help="MIDI: the melody track")
     a = ap.parse_intermixed_args()
+    if a.file.lower().endswith((".mid", ".midi")):
+        r = midi_parts(a)
+        if r:
+            emit(a, *r)
+        return
     objs = load(a.file)
     if a.list:
         for sec, oid in SECTIONS.items():
@@ -186,8 +273,12 @@ def main():
         oc = max(oc, -((min(e[1] for e in ev) - 33) // 12))   # no lower than A1: a small speaker plays nothing under it
         eng, pre, _ = sound(T[i]["eng"], T[i]["pre"], role)
         parts.append((role, 0, eng, pre, oc, steps, ev))
+    emit(a, bpm, parts, f"section {a.section.upper()}")
+
+
+def emit(a, bpm, parts, where):
     if not parts:
-        sys.exit("addband: that section is empty")
+        sys.exit("addband: nothing to play there")
     if len(parts) > 4:
         parts = parts[:4]
     name = re.sub(r"[^A-Z0-9 '!.-]", "", a.name.upper())[:16] or "MY BAND"
@@ -200,7 +291,7 @@ def main():
     bpm = max(40, min(200, a.bpm or bpm or 100))
     pad = " " * (len(name) + 13)
     entry = f'    {{"{name}", {bpm}, {len(parts)}, {{' + (",\n" + pad + "  ").join(entries) + "}},"
-    src = "\n".join([f"/* {Path(a.file).name}, section {a.section.upper()} (addband.py) */"] + arrays) + "\n"
+    src = "\n".join([f"/* {Path(a.file).name}, {where} (addband.py) */"] + arrays) + "\n"
     for role, drums, eng, pre, oc, steps, ev in parts:
         print(f"{role:7} {len(ev):3} notes, {steps} steps" + ("" if drums else f", sound {eng}/{pre}, octave {oc:+d}"),
               file=sys.stderr)
