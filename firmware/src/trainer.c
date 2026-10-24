@@ -423,7 +423,8 @@ static void trn_down(uint32_t k)
         return;
     }
     note = (uint32_t)((int32_t)note + 12 * trn.oct);
-    if (trn.shape == TS_ARP) {                       /* ARP: on top of the keys held, it starts at once */
+    if (trn.shape == TS_ARP) {                       /* ARP: the newest key held plays, from its chord's root */
+        uint32_t was = trn.nheld;
         if (trn.nheld == sizeof trn.held) {          /* (full: the oldest goes) */
             for (i = 1; i < trn.nheld; i++)
                 trn.held[i - 1u] = trn.held[i];
@@ -431,7 +432,8 @@ static void trn_down(uint32_t k)
         }
         trn.held[trn.nheld++] = (uint8_t)k;
         trn.arp_i = 0;
-        trn.arp_acc = ~0u >> 1;
+        if (!was)
+            trn.arp_acc = ~0u >> 1;                  /* from silence: at once; else on the next step, in time */
         return;
     }
     n = trn.shape == TS_CHORD ? trn_chord(note, trn.kn[k]) : (trn.kn[k][0] = (uint8_t)note, 1u);
@@ -450,11 +452,11 @@ static void trn_up(uint32_t k)
     for (i = j = 0; i < trn.nheld; i++)
         if (trn.held[i] != k)
             trn.held[j++] = trn.held[i];
-    if (j != trn.nheld) {
+    if (j != trn.nheld) {                            /* (an older key let go changes nothing: the arp goes on as
+                                                      * it was; the newest let go: the one before it, in step) */
         trn.nheld = (uint8_t)j;
         if (!j)
             trn_arp_stop();
-        trn.arp_i = 0;
     }
     trn_sounding();
 }
