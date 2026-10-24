@@ -76,11 +76,19 @@ static const uint8_t S_ODE[] = {                /* Beethoven, Symphony No. 9 */
     62,4, 62,4, 64,4, 60,4,  62,4, 64,2, 65,2, 64,4, 60,4,  62,4, 64,2, 65,2, 64,4, 62,4,  60,4, 62,4, 55,8,
     64,4, 64,4, 65,4, 67,4,  67,4, 65,4, 64,4, 62,4,  60,4, 60,4, 62,4, 64,4,  62,6, 60,2, 60,8,
 };
-static const uint8_t S_ELISE[] = {              /* Beethoven, Fur Elise (the opening, the right hand) */
-    76,1, 75,1, 76,1, 75,1, 76,1, 71,1, 74,1, 72,1,  69,2, 0,1, 60,1, 64,1, 69,1,  71,2, 0,1, 64,1, 68,1, 71,1,
-    72,2, 0,1, 64,1,
-    76,1, 75,1, 76,1, 75,1, 76,1, 71,1, 74,1, 72,1,  69,2, 0,1, 60,1, 64,1, 69,1,  71,2, 0,1, 64,1, 72,1, 71,1,
-    69,6,
+/* Beethoven, Fur Elise: the main section, the right hand (3/8, a bar is 6). The theme (bars 1-7 after the
+ * pickup), twice, the bridge, the theme again. The bridge's E6 is past the top key: a rest */
+#define ELISE_THEME \
+    76,1, 75,1, 76,1, 71,1, 74,1, 72,1,  69,2, 0,1, 60,1, 64,1, 69,1,  71,2, 0,1, 64,1, 68,1, 71,1, \
+    72,2, 0,1, 64,1, 76,1, 75,1,  76,1, 75,1, 76,1, 71,1, 74,1, 72,1,  69,2, 0,1, 60,1, 64,1, 69,1, \
+    71,2, 0,1, 64,1, 72,1, 71,1,
+static const uint8_t S_ELISE[] = {
+    76,1, 75,1,                                                    /* pickup */
+    ELISE_THEME  69,2, 0,2, 76,1, 75,1,                            /* first ending, the pickup again */
+    ELISE_THEME  69,2, 0,1, 71,1, 72,1, 74,1,                      /* second ending: into the bridge */
+    76,3, 67,1, 77,1, 76,1,  74,3, 65,1, 76,1, 74,1,  72,3, 64,1, 74,1, 72,1,
+    71,2, 0,1, 64,1, 76,1, 0,1,  0,1, 76,1, 0,3, 75,1,  76,1, 0,2, 75,1, 76,1, 75,1,
+    ELISE_THEME  69,6,                                             /* the end */
 };
 static const uint8_t S_KOROB[] = {              /* Korobeiniki, Russian folk song (in E minor) */
     71,4, 66,2, 67,2, 69,4, 67,2, 66,2,  64,4, 64,2, 67,2, 71,4, 69,2, 67,2,  66,6, 67,2, 69,4, 71,4,
