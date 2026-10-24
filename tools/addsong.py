@@ -176,7 +176,7 @@ def main():
     ap.add_argument("--minor", action="store_true")
     ap.add_argument("--bpm", type=int, help="the tempo (default: the file's, or 100)")
     ap.add_argument("--insert", action="store_true", help="add it to trainer.c")
-    a = ap.parse_args()
+    a = ap.parse_intermixed_args()
     tempo, where = None, "letters"
     if a.midi:
         div, tracks, tempo = read_midi(a.midi)

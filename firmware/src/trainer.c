@@ -27,7 +27,7 @@
 #define TRN_ME (&trk[0])             /* what the keys play */
 #define TRN_GUIDE (&trk[1])          /* WATCH: the song playing itself (the same sound) */
 
-enum { TG_EXPLORE, TG_SONGS, TG_N };
+enum { TG_EXPLORE, TG_SONGS, TG_BAND, TG_N };
 enum { TS_ONE, TS_CHORD, TS_ARP, TS_N };
 enum { TM_WATCH, TM_WAIT, TM_BEAT, TM_N };
 enum { SS_STOP, SS_COUNT, SS_PLAY, SS_DONE };
@@ -181,10 +181,27 @@ static struct {
     uint16_t start16;                                 /* where note idx starts, in sixteenths */
     uint8_t g_on, g_note;                             /* WATCH: note idx started, the guide's sounding note */
     uint8_t kc[TRN_NKEY], kn[TRN_NKEY][3];            /* per key: the notes it started */
+    uint8_t ktrk[TRN_NKEY];                           /* .. and on which track (BAND: the part's; else track 1) */
     uint8_t held[8], nheld;                           /* ARP: the keys down, the last on top */
     uint8_t arp_i, arp_note;
     uint32_t arp_acc;
 } trn;
+static uint8_t tb_loaded;                             /* the BAND song whose sounds the tracks have (+ 1, 0 none) */
+
+/* game 3 BAND, trainer_band.c (included at the end) */
+static void tb_down(uint32_t k);
+static void tb_block(uint32_t n);
+static void tb_start(void);
+static void tb_stop(void);
+static void tb_load(void);
+static void tb_input(const int32_t *s);
+static void tb_play_button(void);
+static void tb_leds(uint8_t *nl, uint8_t *nb);
+static void tb_draw_top(int msg);
+static void tb_draw_keys(void);
+static void tb_draw_squares(void);
+static void tb_init(void);
+static int tb_finale(void);
 
 static uint32_t trn_root(void) { return trn.key >> 1; }
 static uint32_t trn_minor(void) { return trn.key & 1u; }
@@ -223,6 +240,13 @@ static void trn_sounding(void)
 {
     uint32_t m = 0, k, i;
     int32_t oct = trn.game == TG_EXPLORE ? trn.oct : 0, b;
+    if (trn.game == TG_BAND) {                       /* (its notes are the parts' sounds: the keys held) */
+        for (k = 0; k < TRN_NKEY; k++)
+            if (trn.kc[k])
+                m |= 1u << k;
+        trn.sounding = m;
+        return;
+    }
     for (k = 0; k < TRN_NKEY; k++)
         for (i = 0; i < trn.kc[k]; i++)
             if ((b = trn_key_of(trn.kn[k][i], oct)) >= 0)
@@ -275,12 +299,13 @@ static void trn_all_off(void)
     uint32_t k, i;
     for (k = 0; k < TRN_NKEY; k++) {
         for (i = 0; i < trn.kc[k]; i++)
-            trn_off_note(TRN_ME, trn.kn[k][i]);
+            trn_off_note(&trk[trn.ktrk[k] % NTRK], trn.kn[k][i]);
         trn.kc[k] = 0;
     }
     trn.nheld = 0;
     trn_arp_stop();
     trn_guide_off();
+    tb_stop();
     trn.state = SS_STOP;
     trn.idx = 0;                                 /* (back to the top: the first key lights) */
     trn.start16 = 0;
@@ -376,6 +401,11 @@ static void trn_judge(uint32_t note)
 static void trn_down(uint32_t k)
 {
     uint32_t note = TRN_KEY0 + k, i, n;
+    if (trn.game == TG_BAND) {
+        tb_down(k);
+        return;
+    }
+    trn.ktrk[k] = 0;
     if (trn.game == TG_SONGS) {
         trn.kn[k][0] = (uint8_t)note;
         trn.kc[k] = 1;
@@ -407,7 +437,7 @@ static void trn_up(uint32_t k)
 {
     uint32_t i, j;
     for (i = 0; i < trn.kc[k]; i++)
-        trn_off_note(TRN_ME, trn.kn[k][i]);
+        trn_off_note(&trk[trn.ktrk[k] % NTRK], trn.kn[k][i]);
     trn.kc[k] = 0;
     for (i = j = 0; i < trn.nheld; i++)
         if (trn.held[i] != k)
@@ -509,6 +539,7 @@ static void trn_block(uint32_t n)
     if (trn.req_stop) {
         trn.req_stop = 0;
         trn_guide_off();
+        tb_stop();
         trn.state = SS_STOP;
         trn.idx = 0;                                 /* (back to the top: the first key lights) */
         trn.start16 = 0;
@@ -516,7 +547,14 @@ static void trn_block(uint32_t n)
     }
     if (trn.req_start) {
         trn.req_start = 0;
-        trn_song_start();
+        if (trn.game == TG_BAND)
+            tb_start();
+        else
+            trn_song_start();
+    }
+    if (trn.game == TG_BAND) {
+        tb_block(n);
+        return;
     }
     if (trn.game == TG_EXPLORE) {
         trn_arp_block(n);
@@ -549,10 +587,15 @@ static void trn_load_sound(void)
 {
     const trn_inst_t *in = &TRN_INST[trn.sound[trn.game] % TRN_NINST];
     uint32_t i;
+    if (trn.game == TG_BAND) {
+        tb_load();
+        return;
+    }
     for (i = 0; i < 2u; i++) {
         track_t *t = &trk[i];
         if (trn.loaded[i] == (uint8_t)(in - TRN_INST + 1))
             continue;
+        tb_loaded = 0;                               /* (BAND loads its sounds again) */
         set_engine_of(t, in->engine);
         apply_preset_to(t, in->preset);
         t->p[P_VOICE] = V_POLY;                      /* chords */
@@ -564,7 +607,7 @@ static void trn_load_sound(void)
 static void trn_reset_sound(void)
 {
     trn.req_reset = 1;
-    panic_req |= 3u;                                 /* tracks 1 and 2: whatever still rings */
+    panic_req |= 15u;                                /* every track: whatever still rings */
 }
 
 static void trn_set_game(uint32_t g)
@@ -607,7 +650,12 @@ static void trn_input(void)
         case B_SCL:
             trn_set_game(TG_SONGS);
             break;
+        case B_ENV:
+            trn_set_game(TG_BAND);
+            break;
         case B_PLAY:
+            if (trn.game == TG_BAND)
+                tb_play_button();
             if (trn.game == TG_SONGS) {
                 if (trn.state == SS_PLAY || trn.state == SS_COUNT)
                     trn.req_stop = 1;
@@ -630,7 +678,10 @@ static void trn_input(void)
     }
     for (i = 0; i < 4; i++)
         s[i] = panel_enc(EN_K1 + (uint32_t)i);
-    if (trn.game == TG_EXPLORE) {
+    if (trn.game == TG_BAND) {
+        tb_input(s);
+        s[1] = 0;                                    /* (its KNOB 2 is PART, not SOUND: the song chose them) */
+    } else if (trn.game == TG_EXPLORE) {
         if (s[0])
             trn.key = (uint8_t)trn_wrap(trn.key, s[0], 24);
         if (s[2]) {
@@ -657,10 +708,10 @@ static void trn_input(void)
         trn_reset_sound();
         trn_load_sound();
     }
-    if (trn.state == SS_DONE && !trn.cheered) {      /* the end of a song: a light runs over the keys */
+    if ((trn.state == SS_DONE || tb_finale()) && !trn.cheered) {   /* the end of a song: a light runs over the keys */
         trn.cheered = 1;
         fm1_led_anim_start(0);
-    } else if (trn.state != SS_DONE) {
+    } else if (trn.state != SS_DONE && !tb_finale()) {
         trn.cheered = 0;
     }
 }
@@ -715,7 +766,10 @@ static void trn_leds(void)
         return;
     trn_put(trn.game == TG_EXPLORE ? nl : nd, panel.btn[B_FX]);
     trn_put(trn.game == TG_SONGS ? nl : nd, panel.btn[B_SCL]);
-    if (trn.game == TG_EXPLORE) {
+    trn_put(trn.game == TG_BAND ? nl : nd, panel.btn[B_ENV]);
+    if (trn.game == TG_BAND) {
+        tb_leds(nl, nb);
+    } else if (trn.game == TG_EXPLORE) {
         uint32_t pcs = trn_pcs(trn_root(), trn_minor()), snd = trn.sounding;
         for (k = 0; k < TRN_NKEY; k++) {
             uint32_t pc = (TRN_KEY0 + k) % 12u;
@@ -837,6 +891,10 @@ static void trn_draw_top(void)
     int msg = trn.msg_ms && fm1_ms - trn.msg_ms < 1500u;
     uint16_t gc = trn.game == TG_EXPLORE ? TRN_SQ[0] : TRN_SQ[3];
     uint32_t st = trn.state;
+    if (trn.game == TG_BAND) {
+        tb_draw_top(msg);
+        return;
+    }
     int fbon = trn.fb && fm1_ms - trn.fb_ms < 800u;
     uint32_t h = trn_hash(trn_hash(trn_hash(trn.game, trn.key), (uint32_t)trn.oct), (uint32_t)msg);
     int32_t count = st == SS_COUNT ? ((-trn.pos) + (1 << 18) - 1) >> 18 : 0;
@@ -904,6 +962,10 @@ static void trn_draw_keys(void)
     uint16_t col[TRN_NKEY];
     uint32_t k, notes = fm1_in.notes, h, bar = 0, barc = 0;
     int32_t next = -1, tg = -1;
+    if (trn.game == TG_BAND) {
+        tb_draw_keys();
+        return;
+    }
     if (trn.game == TG_EXPLORE) {
         uint32_t pcs = trn_pcs(trn_root(), trn_minor()), snd = trn.sounding;
         for (k = 0; k < TRN_NKEY; k++) {
@@ -948,6 +1010,10 @@ static void trn_draw_squares(void)
 {
     char sp[8], sg[8];
     uint32_t h = trn_hash(trn_hash(trn_hash(trn.game, trn.key), trn.shape), trn.mode);
+    if (trn.game == TG_BAND) {
+        tb_draw_squares();
+        return;
+    }
     h = trn_hash(trn_hash(trn_hash(h, trn.song), trn.sound[trn.game]), trn.speed[trn.game]);
     if (!trn.force && h == trn.sig[2])
         return;
@@ -981,10 +1047,14 @@ static void trn_draw(void)
     trn.force = 0;
 }
 
+#include "trainer_band.c"                        /* game 3 BAND */
+static int tb_finale(void) { return trn.game == TG_BAND && tb.state == BS_FINALE; }
+
 /* --------------------------------------------------------------- boot --- */
 static void trn_init(void)
 {
     memset(&trn, 0, sizeof trn);
+    tb_init();
     trn.speed[TG_EXPLORE] = 120;
     trn.speed[TG_SONGS] = TRN_SONGS[0].bpm;
     trn.sound[TG_EXPLORE] = 0;                        /* PIANO */
