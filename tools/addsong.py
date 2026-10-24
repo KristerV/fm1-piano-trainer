@@ -181,7 +181,7 @@ def main():
     ap.add_argument("--bpm", type=int, help="the tempo (default: the file's, or 100)")
     ap.add_argument("--insert", action="store_true", help="add it to trainer.c")
     a = ap.parse_intermixed_args()
-    tempo, where, tpq = None, "letters", 4
+    tempo, where, tpq, lead = None, "letters", 4, 0
     if a.midi:
         div, tracks, tempo = read_midi(a.midi)
         if a.list:
@@ -191,7 +191,11 @@ def main():
         tis = [int(x) for x in a.track.split(",")] if a.track else \
             [max(range(len(tracks)), key=lambda i: len(tracks[i][1]))]
         tpq = 12 if a.triplets else 4
-        mel = midi_melody([n for ti in tis for n in tracks[ti][1]], div, 1 if a.triplets else a.grid, a.bars, tpq)
+        notes = [n for ti in tis for n in tracks[ti][1] if n[3] != 9]
+        mel = midi_melody(notes, div, 1 if a.triplets else a.grid, a.bars, tpq)
+        if notes:                                    # a pickup: the first downbeat (4/4) after the first note
+            first = min(n[0] for n in notes)
+            lead = int(round(((4 * div - first % (4 * div)) % (4 * div)) / (div / float(tpq))))
         where = f"{Path(a.midi).name}, track {','.join(map(str, tis))}"
     else:
         mel = letters_melody(a.letters)
@@ -206,7 +210,8 @@ def main():
     ident = "S_" + (re.sub(r"[^A-Z0-9]", "_", name).strip("_") or "MINE")
     body = "\n".join("    " + " ".join(f"{n},{d}," for n, d in pairs[i:i + 12]) for i in range(0, len(pairs), 12))
     arr = f"static const uint8_t {ident}[] = {{             /* {where} */\n{body}\n}};\n"
-    entry = (f'    TRN_SONGT("{name}", {root}, {1 if a.minor else 0}, {bpm}, {tpq}, {ident}),\n' if tpq != 4 else
+    entry = (f'    TRN_SONGM("{name}", {root}, {1 if a.minor else 0}, {bpm}, {tpq}, 0, 0, {lead}, {ident}),\n' if lead else
+             f'    TRN_SONGT("{name}", {root}, {1 if a.minor else 0}, {bpm}, {tpq}, {ident}),\n' if tpq != 4 else
              f'    TRN_SONG("{name}", {root}, {1 if a.minor else 0}, {bpm}, {ident}),\n')
     print(f"{name}: {sum(1 for n, _ in pairs if n)} notes, {bpm} BPM", file=sys.stderr)
     if not a.insert:

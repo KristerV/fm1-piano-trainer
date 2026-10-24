@@ -119,17 +119,26 @@ static const uint8_t S_MARIO_3[] = {             /* smb3_ovr1.mid, track 1,4 */
     0,4, 76,4, 0,4, 72,2, 0,6, 74,4, 0,52, 76,4, 0,8, 75,3, 0,1, 76,4,
     0,16, 75,3, 0,1, 76,4, 0,8, 69,4, 0,4, 72,4,
 };
-typedef struct { const char *name; uint8_t root, minor, bpm, tpq; const uint8_t *n; uint16_t len; } trn_song_t;
-#define TRN_SONG(name, root, minor, bpm, a) {name, root, minor, bpm, 4, a, sizeof a / 2u}
-#define TRN_SONGT(name, root, minor, bpm, tpq, a) {name, root, minor, bpm, tpq, a, sizeof a / 2u}
+/* The metronome (the count-in, BEAT): a click every `beat` units (0: a quarter), `bar` clicks a bar (0: 4), the first
+ * accented; the first downbeat `lead` units after the first note (a pickup: Fur Elise's E D#) */
+typedef struct {
+    const char *name;
+    uint8_t root, minor, bpm, tpq, beat, bar, lead;
+    const uint8_t *n;
+    uint16_t len;
+} trn_song_t;
+#define TRN_SONG(name, root, minor, bpm, a) {name, root, minor, bpm, 4, 0, 0, 0, a, sizeof a / 2u}
+#define TRN_SONGT(name, root, minor, bpm, tpq, a) {name, root, minor, bpm, tpq, 0, 0, 0, a, sizeof a / 2u}
+#define TRN_SONGM(name, root, minor, bpm, tpq, beat, bar, lead, a) {name, root, minor, bpm, tpq, beat, bar, lead, a, \
+                                                                    sizeof a / 2u}
 static const trn_song_t TRN_SONGS[] = {
-    TRN_SONG("ROW YOUR BOAT", 0, 0, 100, S_ROW),
+    TRN_SONGM("ROW YOUR BOAT", 0, 0, 100, 4, 6, 2, 0, S_ROW),     /* 6/8: two dotted quarters a bar */
     TRN_SONG("TWINKLE TWINKLE", 0, 0, 100, S_TWINKLE),
     TRN_SONG("MARY'S LAMB", 0, 0, 100, S_MARY),
     TRN_SONG("FRERE JACQUES", 0, 0, 100, S_FRERE),
     TRN_SONG("JINGLE BELLS", 0, 0, 120, S_JINGLE),
     TRN_SONG("ODE TO JOY", 0, 0, 100, S_ODE),
-    TRN_SONG("FUR ELISE", 9, 1, 60, S_ELISE),
+    TRN_SONGM("FUR ELISE", 9, 1, 60, 4, 2, 3, 2, S_ELISE),        /* 3/8, a pickup of two sixteenths */
     TRN_SONG("KOROBEINIKI", 4, 1, 120, S_KOROB),
     TRN_SONGT("MARIO", 0, 0, 80, 12, S_MARIO),
     TRN_SONGT("MARIO 3", 0, 0, 100, 12, S_MARIO_3),
@@ -301,6 +310,10 @@ static uint32_t trn_dur(uint32_t i) { return trn_cur_song()->n[2u * i + 1u]; }
 static uint32_t trn_note(uint32_t i) { return trn_cur_song()->n[2u * i]; }
 /* the song's units -> the clock's sixteenths, Q16 */
 static int32_t trn_q16(uint32_t u) { return (int32_t)(u * 262144u / (trn_cur_song()->tpq ? trn_cur_song()->tpq : 4u)); }
+/* the metronome: a click's length and the first downbeat on the clock (Q16 sixteenths), clicks a bar */
+static int32_t trn_beat_q16(void) { const trn_song_t *s = trn_cur_song(); return trn_q16(s->beat ? s->beat : s->tpq ? s->tpq : 4u); }
+static int32_t trn_lead_q16(void) { return trn_q16(trn_cur_song()->lead); }
+static int32_t trn_bar(void) { return trn_cur_song()->bar ? trn_cur_song()->bar : 4; }
 /* the octaves a note past the keys is moved in by (+ above G5, - below F3); the key it lights */
 static int32_t trn_shift(uint32_t note)
 {
@@ -360,8 +373,8 @@ static void trn_song_start(void)
     if (trn.mode == TM_WAIT) {                       /* no clock: the song waits for every key */
         trn.pos = 0;
         trn.state = SS_PLAY;
-    } else {                                         /* a bar's count-in, four clicks */
-        trn.pos = -(16 << 16);
+    } else {                                         /* a bar's count-in, ending on the first downbeat */
+        trn.pos = trn_lead_q16() - trn_bar() * trn_beat_q16();
         trn.state = SS_COUNT;
         click_req = 2;
     }
@@ -578,8 +591,13 @@ static void trn_block(uint32_t n)
         q = (int32_t)(trn.acc / (FS * 15u));
         trn.acc -= (uint32_t)q * (FS * 15u);
         trn.pos = old + q;
-        if ((trn.pos >> 18) != (old >> 18) && (trn.pos < 0 || trn.mode == TM_BEAT))
-            click_req = (trn.pos >> 18) & 3 ? 1u : 2u;   /* a beat (a quarter): the count-in; BEAT's metronome */
+        {   /* a click on each beat: the count-in (up to the first downbeat), and all along in BEAT; bar 1 accented */
+            int32_t bq = trn_beat_q16(), base = trn_lead_q16() - 16 * trn_bar() * bq, bo, bn;
+            bo = (old - base) / bq;
+            bn = (trn.pos - base) / bq;
+            if (bn != bo && (trn.pos < trn_lead_q16() || trn.mode == TM_BEAT))
+                click_req = bn % trn_bar() ? 1u : 2u;
+        }
     }
     if (trn.state == SS_COUNT) {
         if (trn.pos < 0)
@@ -909,7 +927,7 @@ static void trn_draw_top(void)
     }
     int fbon = trn.fb && fm1_ms - trn.fb_ms < 800u;
     uint32_t h = trn_hash(trn_hash(trn_hash(trn.game, trn.key), (uint32_t)trn.oct), (uint32_t)msg);
-    int32_t count = st == SS_COUNT ? ((-trn.pos) + (1 << 18) - 1) >> 18 : 0;
+    int32_t count = st == SS_COUNT ? (trn_lead_q16() - trn.pos + trn_beat_q16() - 1) / trn_beat_q16() : 0;
     int32_t next, tg = trn.game == TG_SONGS ? trn_target(&next) : -1;
     h = trn_hash(trn_hash(trn_hash(h, trn.song), st), (uint32_t)count);
     h = trn_hash(trn_hash(trn_hash(h, (uint32_t)tg), fbon ? trn.fb : 0u), trn.mode | (uint32_t)(trn_cur_shift() + 8) << 8);
