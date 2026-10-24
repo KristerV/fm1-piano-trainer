@@ -505,14 +505,15 @@ static void tb_mode_button(uint32_t mode)
 static void tb_leds(uint8_t *nl, uint8_t *nd, uint8_t *nb)
 {
     uint32_t done, m, k, nx = tb_next_keys();
+    (void)nd;
     int playing = tb.state == BS_LISTEN || tb.state == BS_FINALE || tb.state == BS_WATCH;
     int hint = trn.fb == FB_TRY && fm1_ms - trn.fb_ms < 1500u;
     m = playing ? tb.lit : tb_targets(&done);
     for (k = 0; k < TRN_NKEY; k++) {
         if ((m >> k) & 1u)
             trn_put(hint && tb.state == BS_LEARN ? nb : nl, 14u + k);   /* after a wrong key: the lit ones breathe */
-        else if ((nx >> k) & 1u)
-            trn_put(nd, 14u + k);                    /* the next step: the faint glow */
+        else if (((nx >> k) & 1u) && trn_strobe(0))
+            trn_put(nl, 14u + k);                    /* the next step: a strobe */
     }
     trn_put(tb.state != BS_STOP && tb.mode == TM_WATCH ? nl : nd, panel.btn[B_PLAY]);
     trn_put(tb.state != BS_STOP && tb.mode == TM_BEAT ? nl : nd, panel.btn[B_REC]);
@@ -548,46 +549,37 @@ static void tb_view(trn_view_t *v)
     v->title = TRN_MODE[tb.mode % TM_N];
     v->tcol = TRN_MODEC[tb.mode % TM_N];
     trn_cat(v->name, sizeof v->name, b->name, 0);
-    trn_cat(v->sub, sizeof v->sub, p->name, 0);
-    v->subc = TRN_GOLD;
     if (st == BS_BEAT && tb.pos < 0) {
         int32_t c = ((-tb.pos) + 0x3FFFF) >> 18;
         trn_itoa(v->big, (uint32_t)(c > 0 ? c : 1));
         v->bigc = TRN_GOLD;
-        trn_cat(v->msg, sizeof v->msg, "GET READY", 0);
+        trn_cat(v->fb, sizeof v->fb, "GET READY", 0);
     } else if (st == BS_LISTEN) {
         trn_cat(v->big, sizeof v->big, "LISTEN", 0);
         v->bigc = TRN_GOLD;
-        trn_cat(v->msg, sizeof v->msg, "LISTEN TO YOUR BAND!", 0);
     } else if (st == BS_FINALE) {
         trn_cat(v->big, sizeof v->big, "YAY", 0);
         v->bigc = TRN_GOLD;
-        trn_cat(v->msg, sizeof v->msg, "YOUR BAND!", 0);
-        v->sub[0] = 0;
+        trn_cat(v->fb, sizeof v->fb, "YOUR BAND!", 0);
     } else if (st == BS_WATCH) {
         tb_words(v->big, sizeof v->big, tb.lit, p);
         v->bigc = TRN_GO;
-        trn_cat(v->msg, sizeof v->msg, "WATCH AND LISTEN", 0);
     } else if (keys | done) {
         tb_words(v->big, sizeof v->big, keys | done, p);
         v->bigc = TRN_GO;
     }
-    if (!v->msg[0]) {
-        if (fbon) {
-            trn_cat(v->msg, sizeof v->msg, TRN_FB[trn.fb % 6u], 0);
-            v->msgc = TRN_FB_C[trn.fb % 6u];
-        } else {
-            trn_cat(v->msg, sizeof v->msg, st == BS_BEAT ? "PLAY ON THE CLICK" : "PLAY THE GREEN KEYS", 0);
-        }
+    if (!v->fb[0] && fbon) {
+        trn_cat(v->fb, sizeof v->fb, TRN_FB[trn.fb % 6u], 0);
+        v->fbc = TRN_FB_C[trn.fb % 6u];
     }
-    if (!v->msgc)
-        v->msgc = T_MID;
+    if (!v->fbc)
+        v->fbc = T_MID;
     v->nchip = (uint8_t)b->nparts;
-    for (i = 0; i < b->nparts && i < 4u; i++) {      /* the parts: green learned, yellow now, grey to come */
+    for (i = 0; i < b->nparts && i < 4u; i++) {      /* the parts: green learned, yellow (KNOB 2's) now, grey to come */
         uint32_t now = st == BS_STOP || st == BS_WATCH ? i == tb.part : i == tb.cur;
         v->chip[i] = b->part[i].name;
         v->chipc[i] = st == BS_WATCH || st == BS_FINALE || (((tb.learned >> i) & 1u) && st != BS_STOP) ? TRN_GO :
-                      now ? TRN_GOLD : TRN_SQ_OFF;
+                      now ? TRN_SQ[1] : TRN_SQ_OFF;
     }
     if (st == BS_LEARN || st == BS_BEAT) {
         uint32_t all = (uint32_t)p->nev * (tb.rep ? tb.rep : 1u), at = (uint32_t)tb.pass * p->nev + tb.i;
@@ -595,7 +587,7 @@ static void tb_view(trn_view_t *v)
     } else if (st != BS_STOP) {
         v->bar = (uint8_t)((uint32_t)(tb.step > 0 ? tb.step : 0) % tb_len() * 16u / tb_len());
     }
-    v->barc = TRN_MODEC[tb.mode % TM_N];
+    v->barc = TRN_SQ[1];
     v->sqn[0] = "SONG";
     trn_itoa(v->sqv[0], tb.band + 1u);
     trn_cat(v->sqs[0], 12, "OF ", 0);
