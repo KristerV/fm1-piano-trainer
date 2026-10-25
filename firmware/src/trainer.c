@@ -214,6 +214,12 @@ static const uint8_t S_MARIO_3[] = {             /* smb3_ovr1.mid, track 1,4 */
     0,4, 73,2, 0,2, 74,4, 0,4, 74,2, 0,10, 79,2, 0,14, 79,4,
 };
 
+static const uint8_t S_SWAN_LAKE[] = {             /* letters */
+    76,16, 69,4, 71,4, 72,4, 74,4, 76,6, 72,2, 76,6, 72,2, 76,6, 69,2, 72,2,
+    69,2, 65,2, 72,2, 69,16, 76,16, 69,4, 71,4, 72,4, 74,4, 76,6, 72,2, 76,6,
+    72,2, 76,6, 69,2, 72,2, 69,2, 65,2, 72,2, 69,16,
+};
+
 static const trn_song_t TRN_SONGS[] = {
     TRN_SONGM("ROW YOUR BOAT", 0, 0, 100, 4, 6, 2, 0, S_ROW),     /* 6/8: two dotted quarters a bar */
     TRN_SONG("TWINKLE TWINKLE", 0, 0, 100, S_TWINKLE),
@@ -226,6 +232,7 @@ static const trn_song_t TRN_SONGS[] = {
     TRN_SONGT("MARIO", 0, 0, 80, 12, S_MARIO),
     TRN_SONG("MOUNTAIN KING", 2, 1, 110, S_MOUNTAIN_KING),
     TRN_SONGT("MARIO 3", 0, 0, 100, 12, S_MARIO_3),
+    TRN_SONG("SWAN LAKE", 9, 1, 70, S_SWAN_LAKE),
 };
 #define TRN_NSONG (sizeof TRN_SONGS / sizeof TRN_SONGS[0])
 

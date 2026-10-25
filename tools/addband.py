@@ -226,6 +226,8 @@ def main():
     ap.add_argument("--all-drums", action="store_true", help="keep every drum sound (not only kick, snare, hat)")
     ap.add_argument("--bpm", type=int, help="the tempo (default: the section's)")
     ap.add_argument("--insert", action="store_true", help="add it to trainer_bands.h")
+    ap.add_argument("--key", help="the song's key for the screen, e.g. A (default: a guess from the bass)")
+    ap.add_argument("--minor", action="store_true", help="with --key: minor")
     ap.add_argument("--from-bar", type=int, help="MIDI: the first bar (1 ..)")
     ap.add_argument("--bars", type=int, default=4, help="MIDI: how many bars (default 4, at most 15)")
     ap.add_argument("--drums", help="MIDI: the drum track(s), e.g. 3 or 3,4 (default: channel 10)")
@@ -276,6 +278,21 @@ def main():
     emit(a, bpm, parts, f"section {a.section.upper()}")
 
 
+def key_of(a, parts):
+    """the key: --key (and --minor), or the bass's (else the melody's) most common note, minor if its minor third
+    sounds more than its major one"""
+    if a.key and a.key.upper() in NN:
+        return NN.index(a.key.upper()), 1 if a.minor else 0
+    notes = [e[1] for p in parts if not p[1] for e in p[6]]
+    bass = [e[1] for p in parts if p[0] == "BASS" for e in p[6]] or notes
+    if not bass:
+        return 0, 0
+    root = max(range(12), key=lambda pc: sum(1 for n in bass if n % 12 == pc))
+    m3 = sum(1 for n in notes if n % 12 == (root + 3) % 12)
+    M3 = sum(1 for n in notes if n % 12 == (root + 4) % 12)
+    return root, 1 if m3 > M3 else 0
+
+
 def emit(a, bpm, parts, where):
     if not parts:
         sys.exit("addband: nothing to play there")
@@ -290,7 +307,8 @@ def emit(a, bpm, parts, where):
         entries.append(f'TRN_PART("{role}", {drums}, {eng}, {pre}, {oc}, {min(255, steps)}, {ident}_{role})')
     bpm = max(40, min(200, a.bpm or bpm or 100))
     pad = " " * (len(name) + 13)
-    entry = f'    {{"{name}", {bpm}, {len(parts)}, {{' + (",\n" + pad + "  ").join(entries) + "}},"
+    root, minor = key_of(a, parts)
+    entry = f'    {{"{name}", {bpm}, {len(parts)}, {{' + (",\n" + pad + "  ").join(entries) + f"}}, 0, {root}, {minor}}},"
     src = "\n".join([f"/* {Path(a.file).name}, {where} (addband.py) */"] + arrays) + "\n"
     for role, drums, eng, pre, oc, steps, ev in parts:
         print(f"{role:7} {len(ev):3} notes, {steps} steps" + ("" if drums else f", sound {eng}/{pre}, octave {oc:+d}"),

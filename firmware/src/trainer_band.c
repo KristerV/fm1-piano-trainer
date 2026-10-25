@@ -24,7 +24,7 @@ typedef struct {
     const uint8_t *ev;                            /* (step, key, length) by step */
     uint16_t nev;
 } trn_part_t;
-typedef struct { const char *name; uint8_t bpm, nparts; trn_part_t part[4]; uint8_t beats; } trn_band_t;   /* beats: a bar's
+typedef struct { const char *name; uint8_t bpm, nparts; trn_part_t part[4]; uint8_t beats, root, minor; } trn_band_t;   /* beats: a bar's
                                                                                                          * (0: 4) */
 #define TRN_PART(name, drums, eng, pre, oct, steps, a) {name, drums, eng, pre, oct, steps, a, sizeof a / 3u}
 #include "trainer_bands.h"
@@ -548,24 +548,22 @@ static void tb_view(trn_view_t *v)
     v->title = TRN_MODE[tb.mode % TM_N];
     v->tcol = TRN_MODEC[tb.mode % TM_N];
     trn_cat(v->name, sizeof v->name, b->name, 0);
+    trn_cat(v->big, sizeof v->big, TRN_NN[b->root % 12u], b->minor ? " MINOR" : " MAJOR");   /* the song's key */
+    v->bigc = T_TEXT;
+    (void)keys;
+    (void)done;
     if (st == BS_BEAT && tb.pos < 0) {
         int32_t c = ((-tb.pos) + 0x3FFFF) >> 18;
-        trn_itoa(v->big, (uint32_t)(c > 0 ? c : 1));
-        v->bigc = TRN_GOLD;
-        trn_cat(v->fb, sizeof v->fb, "GET READY", 0);
+        char *q = v->fb;
+        trn_cat(q, sizeof v->fb, "GET READY ", 0);
+        trn_itoa(q + 10, (uint32_t)(c > 0 ? c : 1));
+        v->fbc = TRN_GOLD;
     } else if (st == BS_LISTEN) {
-        trn_cat(v->big, sizeof v->big, "LISTEN", 0);
-        v->bigc = TRN_GOLD;
+        trn_cat(v->fb, sizeof v->fb, "LISTEN!", 0);
+        v->fbc = TRN_GOLD;
     } else if (st == BS_FINALE) {
-        trn_cat(v->big, sizeof v->big, "YAY", 0);
-        v->bigc = TRN_GOLD;
-        trn_cat(v->fb, sizeof v->fb, "YOUR BAND!", 0);
-    } else if (st == BS_WATCH) {
-        tb_words(v->big, sizeof v->big, tb.lit, p);
-        v->bigc = TRN_GO;
-    } else if (keys | done) {
-        tb_words(v->big, sizeof v->big, keys | done, p);
-        v->bigc = TRN_GO;
+        trn_cat(v->fb, sizeof v->fb, "YAY! YOUR BAND", 0);
+        v->fbc = TRN_GOLD;
     }
     if (!v->fb[0] && fbon) {
         trn_cat(v->fb, sizeof v->fb, TRN_FB[trn.fb % 6u], 0);
