@@ -70,6 +70,10 @@ static const uint8_t S_FRERE[] = {
     60,4, 55,4, 60,8,  60,4, 55,4, 60,8,
 };
 static const uint8_t S_JINGLE[] = {
+    55,4, 64,4, 62,4, 60,4,  55,12, 55,2, 55,2,  55,4, 64,4, 62,4, 60,4,  57,16,     /* the verse */
+    57,4, 65,4, 64,4, 62,4,  59,16,  67,4, 67,4, 65,4, 62,4,  64,16,
+    55,4, 64,4, 62,4, 60,4,  55,16,  55,4, 64,4, 62,4, 60,4,  57,12, 57,4,
+    57,4, 65,4, 64,4, 62,4,  67,4, 67,4, 67,4, 67,4,  69,4, 67,4, 65,4, 62,4,  60,8, 0,8,
     64,4, 64,4, 64,8,  64,4, 64,4, 64,8,  64,4, 67,4, 60,6, 62,2,  64,16,
     65,4, 65,4, 65,6, 65,2,  65,4, 64,4, 64,4, 64,2, 64,2,  64,4, 62,4, 62,4, 64,4,  62,8, 67,8,
     64,4, 64,4, 64,8,  64,4, 64,4, 64,8,  64,4, 67,4, 60,6, 62,2,  64,16,
@@ -95,21 +99,18 @@ static const uint8_t S_ELISE[] = {
     71,2, 0,1, 64,1, 76,1, 0,1,  0,1, 76,1, 0,3, 75,1,  76,1, 0,2, 75,1, 76,1, 75,1,
     ELISE_THEME  69,6,                                             /* the end */
 };
-static const uint8_t S_KOROB[] = {              /* Korobeiniki, Russian folk song (in E minor) */
-    71,4, 66,2, 67,2, 69,4, 67,2, 66,2,  64,4, 64,2, 67,2, 71,4, 69,2, 67,2,  66,6, 67,2, 69,4, 71,4,
+#define KOROB_A \
+    71,4, 66,2, 67,2, 69,4, 67,2, 66,2,  64,4, 64,2, 67,2, 71,4, 69,2, 67,2,  66,6, 67,2, 69,4, 71,4, \
+    67,4, 64,4, 64,8, \
+    69,6, 72,2, 76,4, 74,2, 72,2,  71,6, 67,2, 71,4, 69,2, 67,2,  66,4, 66,2, 67,2, 69,4, 71,4, \
     67,4, 64,4, 64,8,
-    69,6, 72,2, 76,4, 74,2, 72,2,  71,6, 67,2, 71,4, 69,2, 67,2,  66,4, 66,2, 67,2, 69,4, 71,4,
-    67,4, 64,4, 64,8,
+
+static const uint8_t S_KOROB[] = {              /* Korobeiniki, Russian folk song (in E minor): the tune twice, the middle */
+    KOROB_A KOROB_A
+    71,8, 67,8,  69,8, 66,8,  67,8, 64,8,  63,16,  71,8, 67,8,  69,8, 66,8,  67,4, 71,4, 76,8,  75,16,
 };
 /* tpq: a length's units in a quarter, 4 (sixteenths) or 12 (sixteenths and triplets: TRN_SONGT). A note may lie past the
  * keys: it lights an octave in, OCT+ / OCT- lights, and its key plays the true note (trn_shift) */
-static const uint8_t S_MARIO_3[] = {             /* smb3_ovr1.mid, track 1,4 */
-    55,2, 0,6, 60,2, 0,2, 67,2, 0,6, 65,4, 0,8, 57,2, 0,2, 58,2, 0,6,
-    59,10, 0,15, 79,3, 91,6, 0,26, 76,4, 0,8, 75,3, 0,1, 76,4, 0,16, 75,3,
-    0,1, 76,4, 0,8, 69,4, 0,4, 72,4, 0,32, 76,4, 0,8, 75,3, 0,1, 76,4,
-    0,4, 76,4, 0,4, 72,2, 0,6, 74,4, 0,52, 76,4, 0,8, 75,3, 0,1, 76,4,
-    0,16, 75,3, 0,1, 76,4, 0,8, 69,4, 0,4, 72,4,
-};
 /* The metronome (the count-in, BEAT): a click every `beat` units (0: a quarter), `bar` clicks a bar (0: 4), the first
  * accented; the first downbeat `lead` units after the first note (a pickup: Fur Elise's E D#) */
 typedef struct {
@@ -185,6 +186,34 @@ static const uint8_t S_MOUNTAIN_KING[] = {             /* letters */
     81,2, 79,2, 76,2, 72,2, 76,2, 79,8,
 };
 
+static const uint8_t S_MARIO_3[] = {             /* smb3_ovr1.mid, track 1,4 */
+    55,2, 0,6, 60,2, 0,2, 67,2, 0,6, 65,4, 0,8, 57,2, 0,2, 58,2, 0,6,
+    59,10, 0,15, 79,3, 91,6, 0,26, 76,4, 0,8, 75,3, 0,1, 76,4, 0,16, 75,3,
+    0,1, 76,4, 0,8, 69,4, 0,4, 72,4, 0,32, 76,4, 0,8, 75,3, 0,1, 76,4,
+    0,4, 76,4, 0,4, 72,2, 0,6, 74,4, 0,52, 76,4, 0,8, 75,3, 0,1, 76,4,
+    0,16, 75,3, 0,1, 76,4, 0,8, 69,4, 0,4, 72,4, 0,32, 76,4, 0,8, 75,3,
+    0,1, 76,8, 67,8, 69,8, 72,8, 0,40, 69,4, 0,4, 69,2, 0,2, 72,4, 0,4,
+    72,2, 0,10, 65,2, 0,2, 81,4, 0,8, 67,4, 0,4, 67,2, 0,2, 72,4, 0,4,
+    72,2, 0,10, 64,2, 0,2, 79,4, 0,8, 65,4, 0,4, 65,2, 0,2, 69,4, 0,4,
+    69,2, 0,10, 62,2, 0,2, 77,4, 0,8, 64,4, 0,4, 64,2, 0,2, 67,4, 0,4,
+    67,2, 0,10, 60,2, 0,2, 76,4, 0,8, 69,4, 0,4, 69,2, 0,2, 72,4, 0,4,
+    72,2, 0,10, 65,2, 0,2, 81,4, 0,8, 69,4, 0,4, 69,2, 0,2, 72,4, 0,4,
+    72,2, 0,10, 66,2, 0,2, 81,4, 0,8, 71,4, 0,4, 71,2, 0,2, 72,4, 0,4,
+    72,2, 0,2, 73,4, 0,4, 73,2, 0,2, 74,4, 0,4, 74,2, 0,10, 79,2, 0,14,
+    79,4, 0,28, 76,4, 0,8, 75,3, 0,1, 76,4, 0,16, 75,3, 0,1, 76,4, 0,8,
+    69,4, 0,4, 72,4, 0,32, 76,4, 0,8, 75,3, 0,1, 76,4, 0,4, 76,4, 0,8,
+    72,2, 0,2, 74,4, 0,52, 76,4, 0,8, 75,3, 0,1, 76,4, 0,16, 75,3, 0,1,
+    76,4, 0,8, 69,4, 0,4, 72,4, 0,32, 76,4, 0,8, 75,3, 0,1, 76,8, 67,8,
+    69,8, 72,8, 0,40, 69,4, 0,4, 69,2, 0,2, 72,4, 0,4, 72,2, 0,10, 65,2,
+    0,2, 81,4, 0,8, 67,4, 0,4, 67,2, 0,2, 72,4, 0,4, 72,2, 0,10, 64,2,
+    0,2, 79,4, 0,8, 65,4, 0,4, 65,2, 0,2, 69,4, 0,4, 69,2, 0,10, 62,2,
+    0,2, 77,4, 0,8, 64,4, 0,4, 64,2, 0,2, 67,4, 0,4, 67,2, 0,10, 60,2,
+    0,2, 76,4, 0,8, 69,4, 0,4, 69,2, 0,2, 72,4, 0,4, 72,2, 0,10, 65,2,
+    0,2, 81,4, 0,8, 69,4, 0,4, 69,2, 0,2, 72,4, 0,4, 72,2, 0,10, 66,2,
+    0,2, 81,4, 0,8, 71,4, 0,4, 71,2, 0,2, 72,4, 0,4, 72,2, 0,2, 73,4,
+    0,4, 73,2, 0,2, 74,4, 0,4, 74,2, 0,10, 79,2, 0,14, 79,4,
+};
+
 static const trn_song_t TRN_SONGS[] = {
     TRN_SONGM("ROW YOUR BOAT", 0, 0, 100, 4, 6, 2, 0, S_ROW),     /* 6/8: two dotted quarters a bar */
     TRN_SONG("TWINKLE TWINKLE", 0, 0, 100, S_TWINKLE),
@@ -195,8 +224,8 @@ static const trn_song_t TRN_SONGS[] = {
     TRN_SONGM("FUR ELISE", 9, 1, 60, 4, 2, 3, 2, S_ELISE),        /* 3/8, a pickup of two sixteenths */
     TRN_SONG("KOROBEINIKI", 4, 1, 120, S_KOROB),
     TRN_SONGT("MARIO", 0, 0, 80, 12, S_MARIO),
-    TRN_SONGT("MARIO 3", 0, 0, 100, 12, S_MARIO_3),
     TRN_SONG("MOUNTAIN KING", 2, 1, 110, S_MOUNTAIN_KING),
+    TRN_SONGT("MARIO 3", 0, 0, 100, 12, S_MARIO_3),
 };
 #define TRN_NSONG (sizeof TRN_SONGS / sizeof TRN_SONGS[0])
 
@@ -285,7 +314,7 @@ static void tb_input(const int32_t *s);
 static void tb_sound_turn(int32_t s);
 static const char *tb_sound_name(void);
 static void tb_mode_button(uint32_t mode);
-static void tb_leds(uint8_t *nl, uint8_t *nd, uint8_t *nb);
+static void tb_leds(uint8_t *nl, uint8_t *nd, uint8_t *nm, uint8_t *nb);
 static void tb_view(trn_view_t *v);
 static void tb_init(void);
 static int tb_finale(void);
@@ -1038,9 +1067,9 @@ static int32_t trn_target(int32_t *ahead, uint32_t n)
     return trn_key_of(trn_keynote(trn_note(i)), 0);
 }
 
-/* a key ahead's strobe: a short flash, the second key's after the first's */
-#define TRN_STROBE_MS 480u
-static int trn_strobe(uint32_t a) { uint32_t ph = fm1_ms % TRN_STROBE_MS; return ph >= a * 160u && ph < a * 160u + 90u; }
+/* the keys ahead: dim, and a fast even flicker (on and off alike, ~8 a second), all in step */
+#define TRN_STROBE_MS 120u
+static int trn_strobe(void) { return fm1_ms % TRN_STROBE_MS < TRN_STROBE_MS / 2u; }
 
 static void trn_leds(void)
 {
@@ -1049,7 +1078,7 @@ static void trn_leds(void)
     if (fm1_led_anim_on())                           /* the power-on sweep, a song's end: theirs */
         return;
     if (trn.game == TG_BAND) {
-        tb_leds(nl, nd, nb);
+        tb_leds(nl, nd, nm, nb);
     } else if (trn.game == TG_EXPLORE) {
         uint32_t pcs = trn_scale_pcs(), snd = trn.sounding;
         for (k = 0; k < TRN_NKEY; k++) {
@@ -1072,9 +1101,9 @@ static void trn_leds(void)
         } else {
             if (t >= 0)
                 trn_put(hint ? nb : nl, 14u + (uint32_t)t);   /* after a wrong key: the right one breathes */
-            for (a = 0; a < trn.hint && a < 2u; a++)  /* the keys ahead: a strobe each */
-                if (ah[a] >= 0 && ah[a] != t && trn_strobe(a))
-                    trn_put(nl, 14u + (uint32_t)ah[a]);
+            for (a = 0; a < trn.hint && a < 2u; a++)  /* the keys ahead flicker: the next at the mid level, then the glow */
+                if (ah[a] >= 0 && ah[a] != t && trn_strobe())
+                    trn_put(a ? nd : nm, 14u + (uint32_t)ah[a]);
         }
         trn_put(live && trn.mode == TM_WATCH ? nl : nd, panel.btn[B_PLAY]);
         trn_put((live && trn.mode == TM_BEAT) || trn.state == SS_REPLAY ? nl : nd, panel.btn[B_REC]);

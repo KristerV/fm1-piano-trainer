@@ -502,18 +502,17 @@ static void tb_mode_button(uint32_t mode)
     trn.req_start = (uint8_t)((tb.state != BS_STOP && tb.mode == mode && mode != TM_WAIT ? TM_WAIT : mode) + 1u);
 }
 
-static void tb_leds(uint8_t *nl, uint8_t *nd, uint8_t *nb)
+static void tb_leds(uint8_t *nl, uint8_t *nd, uint8_t *nm, uint8_t *nb)
 {
     uint32_t done, m, k, nx = tb_next_keys();
-    (void)nd;
     int playing = tb.state == BS_LISTEN || tb.state == BS_FINALE || tb.state == BS_WATCH;
     int hint = trn.fb == FB_TRY && fm1_ms - trn.fb_ms < 1500u;
     m = playing ? tb.lit : tb_targets(&done);
     for (k = 0; k < TRN_NKEY; k++) {
         if ((m >> k) & 1u)
             trn_put(hint && tb.state == BS_LEARN ? nb : nl, 14u + k);   /* after a wrong key: the lit ones breathe */
-        else if (((nx >> k) & 1u) && trn_strobe(0))
-            trn_put(nl, 14u + k);                    /* the next step: a strobe */
+        else if (((nx >> k) & 1u) && trn_strobe())
+            trn_put(nm, 14u + k);                    /* the next step: dim, flickering */
     }
     trn_put(tb.state != BS_STOP && tb.mode == TM_WATCH ? nl : nd, panel.btn[B_PLAY]);
     trn_put(tb.state != BS_STOP && tb.mode == TM_BEAT ? nl : nd, panel.btn[B_REC]);

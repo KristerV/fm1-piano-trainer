@@ -22,7 +22,10 @@
   button:disabled { opacity: .3; cursor: default; }
   #status { margin-top: 16px; min-height: 1.6em; }
   .small { color: var(--dim); font-size: 13px; }
-  progress { width: 100%; height: 20px; margin-top: 16px; accent-color: var(--fg); }
+  #stages { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; padding: 0; margin: 16px 0 0; }
+  #stages li { font-size: 13px; padding: 2px 10px; border: 1px solid var(--dim); border-radius: 12px; color: var(--dim); }
+  #stages li.past { color: var(--fg); border-color: var(--fg); }
+  #stages li.now { color: var(--bg); background: var(--fg); border-color: var(--fg); }
   pre { color: var(--dim); font-size: 12px; white-space: pre-wrap; margin: 8px 0 0; max-height: 10em; overflow: auto; }
   #logbox summary { color: var(--dim); font-size: 13px; cursor: pointer; }
 </style>
@@ -47,7 +50,7 @@
     <p class="small" data-t="stockBackup"></p>
     <p class="small"><label><input id="stock-recovery" type="checkbox"> <span data-t="stockRecovery"></span></label></p>
   </details>
-  <progress id="bar" max="100" value="0"></progress>
+  <ol id="stages"></ol>
   <p id="status"></p>
   <details id="logbox"><summary>Details</summary><pre id="log"></pre></details>
   <p><a href="../editor/" style="color:inherit" data-t="editor"></a></p>
@@ -138,7 +141,26 @@ applyLang();
 const sayK = (k, arg = "") => { lastKey = k; lastArg = arg; $("status").textContent = t(k) + arg; };
 const say = (txt) => { lastKey = null; $("status").textContent = txt; };
 const log = (t) => { const l = $("log"); l.textContent += t + "\n"; l.scrollTop = l.scrollHeight; };
-const pct = (x) => ` ${Math.min(100, Math.round(x))}%`;
+const STAGES = ["start", "verify", "loader", "write", "reboot", "done"];
+let stageIdx = -1, stageT0 = 0, runT0 = 0, tick = null;
+const mmss = (ms) => { const s = Math.floor(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
+const drawStages = () => { $("stages").innerHTML = stageIdx < 0 ? "" : STAGES.map((k, i) =>
+  `<li class="${i < stageIdx ? "past" : i === stageIdx ? "now" : ""}">${t(k)}</li>`).join(""); };
+const showTime = () => {
+  if (stageIdx < 0) return;
+  const now = Date.now(), k = STAGES[stageIdx];
+  sayK(k, k === "done" ? ` (${mmss(now - runT0)})` : `  ${mmss(now - stageT0)}   (${mmss(now - runT0)})`);
+};
+const stopTime = () => { if (tick) clearInterval(tick); tick = null; };
+const stageReset = () => { stopTime(); stageIdx = -1; runT0 = 0; drawStages(); };
+const stage = (k) => {
+  const i = STAGES.indexOf(k);
+  if (i < 0) return;
+  if (i !== stageIdx) { stageIdx = i; stageT0 = Date.now(); if (!runT0) runT0 = stageT0; drawStages(); }
+  if (!tick && k !== "done") tick = setInterval(showTime, 500);
+  showTime();
+  if (k === "done") stopTime();
+};
 let image = null;
 const meta = /*META*/;
 
@@ -167,24 +189,20 @@ $("go").addEventListener("click", async () => {
   catch (e) { sayK("denied"); lockInstaller(false); return; }
   try {
     const up = new Updater(midi, log);
-    const total = 74 + 1167;
+    stageReset();
     const step = (k, a) => {
-      if (k !== "verify" && k !== "write") log(`${k} ${a ?? ""}`);   /* (not every block: the bar shows them) */
-      if (k === "start") sayK("start");
-      if (k === "verify") { $("bar").value = (a / total) * 100; sayK("verify", pct($("bar").value)); }
-      if (k === "loader") sayK("loader");
-      if (k === "write") { $("bar").value = ((74 + a) / total) * 100; sayK("write", pct($("bar").value)); }
-      if (k === "reboot") sayK("reboot");
-      if (k === "done") { $("bar").value = 100; sayK("done"); }
+      if (k !== "verify" && k !== "write") log(`${k} ${a ?? ""}`);   /* (not every block) */
+      stage(k);
     };
     const ota = await up.find((id) => /^ota-/i.test(id.model));
     if (ota) {
       ota.link.close();
-      sayK((await up.resume(image, step, meta.product)) ? "done" : "stopped");
+      if (!(await up.resume(image, step, meta.product))) { stopTime(); sayK("stopped"); }
     } else {
       await up.install(image, meta.product, step);
     }
   } catch (e) {
+    stopTime();
     if (e && e.code && TEXT[lang][e.code]) sayK(e.code, e.detail || "");
     else sayK("error", e && e.message);
     log(String(e && e.stack || e));
@@ -225,20 +243,17 @@ $("stock-go").addEventListener("click", async () => {
     let midi;
     try { midi = await navigator.requestMIDIAccess({sysex:true}); } catch (e) { sayK("denied"); return; }
     const up = new Updater(midi, log);
-    const total = 74 + 1167;
+    stageReset();
     const step = (k, n) => {
       if (k !== "verify" && k !== "write") log(`${k} ${n ?? ""}`);
-      if (k === "verify") { $("bar").value = (n / total) * 100; sayK(k, pct($("bar").value)); }
-      else if (k === "write") { $("bar").value = ((74 + n) / total) * 100; sayK(k, pct($("bar").value)); }
-      else if (["start","loader","reboot","done"].includes(k)) sayK(k);
-      if (k === "done") $("bar").value = 100;
+      stage(k);
     };
     const loader = await up.find(id => id.model === "ota-FM-1");
     if (loader) {
       loader.link.close();
       if (!$("stock-recovery").checked) { sayK("stockNeedBackup"); return; }
       if (!confirm(t("stockConfirm"))) return;
-      sayK(await up.resume(selected.image, step, selected.product) ? "done" : "stopped");
+      if (!(await up.resume(selected.image, step, selected.product))) { stopTime(); sayK("stopped"); }
     } else {
       const device = await up.find(id => id.model === "FM-1");
       if (!device) { sayK("notfound"); return; }
@@ -253,6 +268,7 @@ $("stock-go").addEventListener("click", async () => {
       await up.install(selected.image, selected.product, step);
     }
   } catch (e) {
+    stopTime();
     if (e.code && TEXT[lang][e.code]) sayK(e.code,e.detail || ""); else sayK("error",e.message);
     log(String(e.stack || e));
   } finally { if (link) link.close(); lockInstaller(false); }
