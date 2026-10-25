@@ -214,11 +214,22 @@ static const uint8_t S_MARIO_3[] = {             /* smb3_ovr1.mid, track 1,4 */
     0,4, 73,2, 0,2, 74,4, 0,4, 74,2, 0,10, 79,2, 0,14, 79,4,
 };
 
-static const uint8_t S_SWAN_LAKE[] = {             /* letters */
-    76,16, 69,4, 71,4, 72,4, 74,4, 76,6, 72,2, 76,6, 72,2, 76,6, 69,2, 72,2,
-    69,2, 65,2, 72,2, 69,16, 76,16, 69,4, 71,4, 72,4, 74,4, 76,6, 72,2, 76,6,
-    72,2, 76,6, 69,2, 72,2, 69,2, 65,2, 72,2, 69,16,
-};
+
+/* Grieg, Morning Mood (Peer Gynt): the flute's sunrise, in 6/8 (an eighth is 2), twice */
+#define MORNING_PHRASE \
+    67,2, 64,2, 62,2, 60,2, 62,2, 64,2,  67,2, 64,2, 62,2, 60,2, 62,2, 64,2, \
+    62,2, 64,2, 67,2, 64,2, 67,2, 69,2,  64,2, 67,2, 64,2, 62,2, 60,4,
+static const uint8_t S_MORNING[] = { MORNING_PHRASE MORNING_PHRASE };
+/* Mozart, Eine kleine Nachtmusik: the opening, twice */
+#define NACHT_PHRASE \
+    67,4, 0,2, 62,2, 67,4, 0,2, 62,2,  67,2, 62,2, 67,2, 71,2, 74,8, \
+    72,4, 0,2, 69,2, 72,4, 0,2, 69,2,  72,2, 69,2, 66,2, 69,2, 62,8,
+static const uint8_t S_NACHT[] = { NACHT_PHRASE NACHT_PHRASE };
+/* Joplin, The Entertainer: the main theme, in 2/4 (a bar is 8 sixteenths), from its pickup (D D#), twice */
+#define ENTERTAINER_PHRASE \
+    64,1, 72,2, 64,1, 72,2, 64,1, 72,1,  72,4, 72,1, 74,1, 75,1, 76,1, \
+    72,1, 74,1, 76,2, 71,1, 74,2, 72,1,  72,6,
+static const uint8_t S_ENTERTAINER[] = { 62,1, 63,1, ENTERTAINER_PHRASE 62,1, 63,1, ENTERTAINER_PHRASE };
 
 static const trn_song_t TRN_SONGS[] = {
     TRN_SONGM("ROW YOUR BOAT", 0, 0, 100, 4, 6, 2, 0, S_ROW),     /* 6/8: two dotted quarters a bar */
@@ -232,7 +243,9 @@ static const trn_song_t TRN_SONGS[] = {
     TRN_SONGT("MARIO", 0, 0, 80, 12, S_MARIO),
     TRN_SONG("MOUNTAIN KING", 2, 1, 110, S_MOUNTAIN_KING),
     TRN_SONGT("MARIO 3", 0, 0, 100, 12, S_MARIO_3),
-    TRN_SONG("SWAN LAKE", 9, 1, 70, S_SWAN_LAKE),
+    TRN_SONGM("MORNING MOOD", 0, 0, 90, 4, 6, 2, 0, S_MORNING),     /* 6/8: two dotted quarters a bar */
+    TRN_SONG("NACHTMUSIK", 7, 0, 120, S_NACHT),
+    TRN_SONGM("ENTERTAINER", 0, 0, 80, 4, 4, 2, 2, S_ENTERTAINER),  /* 2/4, a pickup of two sixteenths */
 };
 #define TRN_NSONG (sizeof TRN_SONGS / sizeof TRN_SONGS[0])
 
