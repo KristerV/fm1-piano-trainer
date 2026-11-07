@@ -111,9 +111,9 @@ For swung songs (triplets) add `--triplets`. To keep notes at their real pitch e
 Leave off `--insert` to only preview the result. Then refresh the demo, or rebuild the installer page and install again.
 
 ## Where things are
-- : the trainer (Explore, Songs, the screen, the knobs); : Band; : the bands
-- , , : adding songs and bands
-- : the browser demo; : the installer page
+- `firmware/src/trainer.c`: the trainer (Explore, Songs, the screen, the knobs); `firmware/src/trainer_band.c`: Band; `firmware/src/trainer_bands.h`: the bands
+- `tools/addsong.py`, `tools/addband.py`, `tools/makebands.py`: adding songs and bands
+- `web/emu/`: the browser demo; `web/index_pkg.html`: the installer page
 - This branch is a fork of [Felucca](https://github.com/hugelton/Felucca) 1.6.1.
 
 License: GPL-3.0 (Felucca's).
