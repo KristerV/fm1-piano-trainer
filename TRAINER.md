@@ -110,10 +110,33 @@ wsl -e bash -lc "cd ~/fm1/Felucca && python3 tools/addsong.py --midi /mnt/c/User
 For swung songs (triplets) add `--triplets`. To keep notes at their real pitch even when they're past the FM-1's keys, add `--octaves`: such a note lights an octave in, the OCT+ or OCT- button lights, and the key plays the real note.
 Leave off `--insert` to only preview the result. Then refresh the demo, or rebuild the installer page and install again.
 
+### Adding a song from a piano video
+`tools/video2song.py` reads a "falling notes" piano video (the Synthesia kind: a keyboard at the bottom, the keys light up
+in the hand's colour) and writes the keys pressed as a MIDI file, the right hand as track 0, the left as track 1. With
+`--song` it then makes a trainer song from the right hand, through `addsong.py`. It finds the keyboard by itself, so any
+channel with that layout works. Pick an *easy* or *beginner* version of the song: the trainer plays one note at a time.
+
+It needs ffmpeg, numpy and, for a link, yt-dlp (`sudo apt install ffmpeg`, `pip install numpy yt-dlp`):
+```
+wsl -e bash -lc "cd ~/fm1/Felucca && python3 tools/video2song.py 'https://www.youtube.com/watch?v=VIDEO' --debug /tmp/keys.png -o /tmp/song.mid"
+wsl -e bash -lc "cd ~/fm1/Felucca && python3 tools/video2song.py 'https://www.youtube.com/watch?v=VIDEO' --song 'MY SONG' --insert --addsong --bars 16 --key G && ~/fm1/rebuild.sh fw"
+```
+Leave off `--insert` to only preview. If it goes wrong:
+- `--debug FILE.png` draws the keyboard it found, a box on each key and C1, C2… marked: check the Cs are right.
+- notes an octave off: `--lowest N`, the MIDI note of the leftmost key on screen (an 88-key piano: 21).
+- an intro or an ending without the keyboard, or a slow part to drop: `--start S` / `--end S` in seconds.
+- the rhythm comes out odd: `--bpm N` (the tempo is a guess from the note starts), `--pickup N` if the song starts
+  N eighths before beat 1.
+- keys missed or ghost notes: `--thresh` (default 60; lower finds faint colours, higher ignores glows).
+- both hands in one colour: `--one-hand`; the melody is still the top note.
+
+`tests/video2song_test.py` renders two made-up videos (an 88-key 720p one, a 61-key 1080p60 one with a title card) and
+checks that every note comes back.
+
 ## Where things are
 - `docs/piano-trainer.md`: what was built and why
 - `firmware/src/trainer.c`: the trainer (Explore, Songs, the screen, the knobs); `firmware/src/trainer_band.c`: Band; `firmware/src/trainer_bands.h`: the bands
-- `tools/addsong.py`, `tools/addband.py`, `tools/makebands.py`: adding songs and bands
+- `tools/addsong.py`, `tools/addband.py`, `tools/makebands.py`: adding songs and bands; `tools/video2song.py`: songs from piano videos
 - `web/emu/`: the browser demo; `web/index_pkg.html`: the installer page
 - This branch is a fork of [Felucca](https://github.com/hugelton/Felucca) 1.6.1.
 
