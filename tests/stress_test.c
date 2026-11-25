@@ -96,6 +96,7 @@ static void t_font(void)
 /* ---- fuzz ---- */
 static int32_t peak;
 static uint32_t loud_blocks, play_blocks, stq_max, vis_frames, menu_seen;
+static uint32_t game_frames, game_ins, game_duo;   /* (the beat game) */
 static double blk_ns;
 static uint32_t blk_hist[2001];                       /* host time per block, 1 us buckets */
 static uint32_t blk_n;
@@ -132,10 +133,29 @@ static void sframe(void)                              /* frame(), the output che
                 stq[i].on = 0;
             }
     }
-    ui_input(); ui_leds(); ui_draw(); fm1_ms += 16;
+    if (gm_mode)                                  /* (as main.c: the beat game has the panel while it runs) */
+        game_frame();
+    else {
+        ui_input();
+        if (gm_mode)
+            game_frame();
+        else {
+            ui_leds();
+            ui_draw();
+        }
+    }
+    fm1_ms += 16;
+    {   /* (the beat game: frames in it, times it came on) */
+        static uint8_t was;
+        game_frames += gm_mode != 0;
+        game_ins += gm_mode && !was;
+        game_duo += gm_mode == GM_DUO;
+        was = gm_mode;
+    }
     vis_frames += vis_shown();
     menu_seen += ui.menu != 0;
 }
+
 
 static uint32_t white[16], nwhite, black_keys[11], nblack;
 
@@ -240,6 +260,8 @@ static void t_fuzz(uint32_t nframes)
     /* the end: everything let go, MIDI notes off, stop, 5 s */
     fm1_in.notes = 0; fm1_in.buttons = 0; held_btn = 0; ly_lock = 0; ui.menu = 0;
     punch.hold = 0; punch.req = -1;
+    if (gm_mode)
+        game_exit();                              /* (the beat game: back to SLOOP, as HOME does) */
     sframe();
     for (k = 0; k < 16u; k++)
         for (i = 24; i < 104u; i++) {
@@ -258,6 +280,8 @@ static void t_fuzz(uint32_t nframes)
         if (!a && f >= 2u * 1000u / 16u) break;
     }
     for (i = 0; i < 3u * 1000u / 16u; i++) sframe();      /* (the echo and reverb tails) */
+    if (game_ins)
+        printf("game: in the beat game %u times, %.0f %% of frames (2 PLAYERS %.0f %%)\n", game_ins, 100.0 * game_frames / (nf ? nf : 1), 100.0 * game_duo / (nf ? nf : 1));
     printf("end: everything let go and stopped: all voices free after %.1f s (at most 30)\n", f * 0.016);
     scheck(!song.playing, "end: stopped");
     for (k = 0; k < NPART; k++)

@@ -42,7 +42,7 @@ static volatile uint16_t fm1_led_bg_ns;
 static const int8_t FM1_KEYMAP[5][16];
 static void fm1_led_key(uint32_t id, int on) { (void)id; (void)on; }
 static uint32_t edges_btn, notes_seen;
-static uint32_t fm1_input_edges(int x) { uint32_t e = edges_btn; (void)x; edges_btn = 0; return e; }
+static uint32_t fm1_input_edges(uint32_t *rel) { uint32_t e = edges_btn; edges_btn = 0; if (rel) *rel = e & ~fm1_in.buttons; return e; }   /* (a tap: pressed and let go) */
 static uint32_t fm1_input_note_edges(void) { uint32_t e = fm1_in.notes & ~notes_seen; notes_seen = fm1_in.notes; return e; }
 static uint32_t wdt_tick_ms;                       /* (stress_test: 1, the blocking PANEL setup's clock runs out) */
 static void fm1_wdt_feed(void) { fm1_ms += wdt_tick_ms; }

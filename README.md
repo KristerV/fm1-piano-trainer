@@ -1,3 +1,7 @@
+> **This fork: BEAT GAME.** SLOOP 2.8.5 with a call-and-response beat game on the SEQ button (SOLO play-along and
+> screensaver, 2 PLAYERS build a band part by part). How to install and play: **[GAME.md](GAME.md)**. The earlier piano
+> trainer is in [`piano-trainer/`](piano-trainer/TRAINER.md).
+
 <p align="center"><img src="assets/logo/sloop-logo.png" alt="SLOOP" width="420"></p>
 
 <p align="center"><b>A live groovebox firmware for the M-VAVE FM-1 — for any style.</b><br>

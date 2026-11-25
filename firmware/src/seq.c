@@ -41,6 +41,8 @@ static const uint16_t SCALE_MASK[] = {
 #define SEQ_NONE 0xFFFFFFFFu
 
 #define KB_SILENT 255u
+#include "game.c"                          /* the beat game's audio side (game_ui.c: its panel); keyboard_block,
+                                            * events_block call it */
 static uint32_t kb_prev;
 /* per key: what its press started, so its release ends the same (whatever the layer or track is now) */
 enum { KS_NONE, KS_NOTE, KS_DRUM, KS_ROLL, KS_ERASE, KS_FX, KS_UI, KS_MOD };   /* KS_MOD: a chord modifier (2.4) */
@@ -2407,6 +2409,11 @@ static void keyboard_block(void)
 {
     uint32_t cur = fm1_in.notes, ch = cur ^ kb_prev, k, r;
     audition_block();
+    if (gm_mode) {                                    /* the beat game has the keys (game.c) */
+        gm_keys(cur, kb_prev);
+        kb_prev = cur;
+        return;
+    }
     /* (2.7: MUTE mode stays when EDIT is let go, until a black key again: the mutes at hand, live; 2.6 went back to
      * erasing) */
     if (!(layer_buttons() & ly_bit[LY_ROLL]))         /* ARP up (and not locked): the rolls end (the keys stay silent) */
@@ -3432,6 +3439,11 @@ static void events_block(uint32_t n)
     if (pr)
         arp_keep_req = 0;
     keyboard_block();
+    if (gm_mode) {                                    /* the beat game (game.c): its clock and loops */
+        if (song.playing && !transport_req)
+            transport_req = 2;
+        gm_block(n);
+    }
     drum_audition_poll();                             /* (the editor's DRUM SYNTH page) */
     strum_block(n);                                   /* (voice.c: the strummed notes due) */
     while (mi_r != mi_w) {                            /* USB-MIDI (and TRS) in */

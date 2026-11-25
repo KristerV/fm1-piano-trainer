@@ -348,18 +348,28 @@ UI_SMALL static void fm1_main(void)
         felucca_dbg.page = ui.page;
         felucca_dbg.home = ui.home;
         felucca_dbg.stage = 1;
-        ui_input();
-        felucca_dbg.stage = 2;
-        ui_leds();
-        ui_draw();
-        felucca_dbg.stage = 8;
-        autosave_tick();                                /* the working project into flash, when quiet */
+        if (gm_mode) {
+            game_frame();                               /* the beat game (game_ui.c) has the panel */
+        } else {
+            ui_input();
+            felucca_dbg.stage = 2;
+            if (gm_mode) {
+                game_frame();                           /* (SEQ just started it) */
+            } else {
+                ui_leds();
+                ui_draw();
+            }
+            felucca_dbg.stage = 8;
+            autosave_tick();                            /* the working project into flash, when quiet */
 #if FELUCCA_ARRANGER
-        sections_flush();                               /* live sections / the recorded song, when quiet */
+            sections_flush();                           /* live sections / the recorded song, when quiet */
 #endif
+            game_idle_check();                          /* left alone: the screensaver */
+        }
         felucca_dbg.stage = 9;
         while (fm1_ms - m < 15u) {                               /* ~60 UI frames/s at most */
-            ui_input();
+            if (!gm_mode)
+                ui_input();
 #if FELUCCA_OTA
             ed_service();                       /* editor replies without waiting for the next frame */
 #endif

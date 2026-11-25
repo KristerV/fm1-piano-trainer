@@ -1101,6 +1101,11 @@ UI_SMALL static void remote_poll(void)
     fm1_remote_btn = m;
 }
 
+UI_SMALL static void game_enter(uint32_t mode);   /* game_ui.c */
+#ifndef BEAT_GAME
+#define BEAT_GAME 1                                 /* SEQ starts the beat game (0: SLOOP's SEQ pages, as SLOOP's UI tests
+                                                     * expect them) */
+#endif
 UI_SMALL static void ui_input(void)
 {
     uint32_t pressed = fm1_input_edges(0), notes = fm1_input_note_edges(), now = fm1_ticks(), id, b, k;
@@ -1110,6 +1115,10 @@ UI_SMALL static void ui_input(void)
     enc_hold = 0;                                       /* (panel.c: every knob readable again this pass) */
     if (pressed || notes)
         ui_input_ms = fm1_ms;
+    if (BEAT_GAME && ((pressed >> panel.btn[B_SEQ]) & 1u) && !ui.menu && !rec_wait && !ft_on && !ci_on) {
+        game_enter(GM_SOLO);                            /* SEQ: the beat game (game_ui.c) */
+        return;
+    }
     remote_poll();                                      /* (2.7) the buttons over MIDI */
     pc_poll();                                          /* MIDI Program Change: a sound (2.6, ui.c) */
     midi_chan_fix();                                    /* GLO > MIDI: no channel on two tracks (2.6, ui.c) */
@@ -1383,3 +1392,5 @@ timeout:
     ui.force = 1;
     ui_message("SETUP CANCELLED");
 }
+
+#include "game_ui.c"                   /* the beat game: its screen, buttons and lights (SEQ, above) */
