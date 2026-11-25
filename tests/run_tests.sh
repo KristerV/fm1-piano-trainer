@@ -162,6 +162,9 @@ $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/scale_test" tests/scale_test.c -l
 run "scales: white-key mapping and note lifecycle" "$OUT/scale_test"
 $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/game_test" tests/game_test.c -lm -lpthread
 run "BEAT GAME: loops found, copied, AGAIN, the band won; SOLO play-along (game.c)" "$OUT/game_test"
+$CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/game_screen" tests/game_screen.c -lm -lpthread
+mkdir -p "$OUT/game_screens"
+run "BEAT GAME: its screens drawn (build/host/game_screens)" "$OUT/game_screen" "$OUT/game_screens"
 run "DSP render (ANALOG preset 0)" "$OUT/hostsim" 0 0 1 "$OUT/render.wav"
 mkdir -p build/tracks_demo
 run "TRACKS: 4-track pattern, live recording (lengths, swing), voice budget, engine switch, cost" env TRACKS=build/tracks_demo "$OUT/hostsim" 0 0 1 "$OUT/tracks.wav"
